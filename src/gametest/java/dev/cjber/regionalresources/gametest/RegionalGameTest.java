@@ -4,7 +4,6 @@ import dev.cjber.regionalresources.RegionalResources;
 import dev.cjber.regionalresources.config.RegionalConfig;
 import dev.cjber.regionalresources.config.ResourceConfig;
 import dev.cjber.regionalresources.world.RegionMath;
-import dev.cjber.regionalresources.world.RegionalFeature;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
@@ -15,6 +14,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -133,7 +133,7 @@ public final class RegionalGameTest implements FabricGameTest {
     RegionalResources.replaceConfig(config);
     ChunkPos chunk = new ChunkPos(base, base);
     fillStone(level, chunk);
-    ((RegionalFeature) RegionalResources.REGIONAL_ORE_FEATURE).placeAt(level, chunk);
+    placeFeature(level, RegionalResources.REGIONAL_ORE_KEY, chunk);
     int gold = countInChunk(level, chunk, Blocks.GOLD_BLOCK);
     require(gold == 8, "clusterSize 8 places 8 gold blocks, found " + gold);
   }
@@ -155,7 +155,7 @@ public final class RegionalGameTest implements FabricGameTest {
     RegionalResources.replaceConfig(config);
     ChunkPos chunk = new ChunkPos(base, base);
     level.getChunk(chunk.x, chunk.z);
-    ((RegionalFeature) RegionalResources.REGIONAL_CROP_FEATURE).placeAt(level, chunk);
+    placeFeature(level, RegionalResources.REGIONAL_CROP_KEY, chunk);
     int count = countInChunk(level, chunk, Blocks.PUMPKIN);
     require(count > 0 && count <= 8, "crop patch places between 1 and 8 pumpkins, found " + count);
     BlockPos found = findInChunk(level, chunk, Blocks.PUMPKIN);
@@ -173,7 +173,7 @@ public final class RegionalGameTest implements FabricGameTest {
       net.minecraft.world.level.block.Block forbidden,
       int expectedCount) {
     fillStone(level, chunk);
-    ((RegionalFeature) RegionalResources.REGIONAL_ORE_FEATURE).placeAt(level, chunk);
+    placeFeature(level, RegionalResources.REGIONAL_ORE_KEY, chunk);
     int expectedBlocks = countInChunk(level, chunk, expected);
     int forbiddenBlocks = countInChunk(level, chunk, forbidden);
     require(
@@ -189,6 +189,18 @@ public final class RegionalGameTest implements FabricGameTest {
     require(
         forbiddenBlocks == 0,
         "chunk " + chunk.x + "," + chunk.z + " has no other resource, found " + forbiddenBlocks);
+  }
+
+  private static void placeFeature(
+      ServerLevel level, ResourceKey<PlacedFeature> key, ChunkPos chunk) {
+    PlacedFeature feature =
+        level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE).get(key);
+    require(feature != null, "placed feature " + key.location() + " is registered");
+    BlockPos origin = new BlockPos(chunk.getMinBlockX(), 0, chunk.getMinBlockZ());
+    boolean placed =
+        feature.place(
+            level, level.getChunkSource().getGenerator(), RandomSource.create(1L), origin);
+    require(placed, "placed feature " + key.location() + " placed blocks in " + chunk);
   }
 
   private static ResourceConfig ore(String id, String block, int clusterSize) {

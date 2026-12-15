@@ -47,11 +47,10 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
 
   @Override
   public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
-    return placeAt(context.level(), new ChunkPos(context.origin()));
+    return placeChunk(context.level(), new ChunkPos(context.origin()));
   }
 
-  /** Places the region resource for one chunk. Called by worldgen and by the game tests. */
-  public boolean placeAt(WorldGenLevel level, ChunkPos chunk) {
+  private boolean placeChunk(WorldGenLevel level, ChunkPos chunk) {
     RegionalConfig config = RegionalResources.config();
     RegionMath.RegionKey region =
         RegionMath.regionOf(
