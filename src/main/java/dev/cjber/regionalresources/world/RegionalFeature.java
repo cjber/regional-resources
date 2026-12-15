@@ -88,7 +88,12 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
     if (kind == Kind.ORE) {
       BlockState deepslateState = resolveState(resource.deepslateBlock, true);
       return placeOre(
-          level, chunk, resource, state, deepslateState == null ? state : deepslateState, config.salt);
+          level,
+          chunk,
+          resource,
+          state,
+          deepslateState == null ? state : deepslateState,
+          config.salt);
     }
     return placeCrop(level, chunk, resource, state, config.salt);
   }
@@ -114,12 +119,7 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
       RandomSource random =
           RandomSource.create(
               RegionMath.randomSeed(
-                  level.getSeed(),
-                  salt,
-                  chunk.x,
-                  chunk.z,
-                  resource.id,
-                  "ore-" + cluster));
+                  level.getSeed(), salt, chunk.x, chunk.z, resource.id, "ore-" + cluster));
       int centerX = minX + random.nextInt(16);
       int centerZ = minZ + random.nextInt(16);
       int centerY = minY + random.nextInt(maxY - minY + 1);
@@ -183,12 +183,7 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
       RandomSource random =
           RandomSource.create(
               RegionMath.randomSeed(
-                  level.getSeed(),
-                  salt,
-                  chunk.x,
-                  chunk.z,
-                  resource.id,
-                  "crop-" + cluster));
+                  level.getSeed(), salt, chunk.x, chunk.z, resource.id, "crop-" + cluster));
       int centerX = minX + random.nextInt(16);
       int centerZ = minZ + random.nextInt(16);
       int radius = Math.max(1, (int) Math.ceil(Math.sqrt(resource.clusterSize)));
