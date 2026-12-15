@@ -7,8 +7,8 @@ crops to seeded chunk regions. It answers https://peon.gg/requests/129.
 
 ```sh
 ./gradlew spotlessApply   # format (google-java-format)
-./gradlew spotlessCheck build   # the gate: format, compile with -Xlint:all -Werror, unit tests, jar in build/libs
-./gradlew runGametest     # headless server game tests covering regional ore and crop generation
+./gradlew spotlessCheck build -x runGameTest   # the gate: format, compile with -Xlint:all -Werror, JUnit tests, jar in build/libs
+./gradlew runGameTest     # headless server game tests covering regional ore and crop generation
 ./gradlew runClient       # the game with the mod loaded
 ```
 
@@ -20,6 +20,13 @@ crops to seeded chunk regions. It answers https://peon.gg/requests/129.
 - Every tunable value lives in `config/regional-resources.json` with a default; the mod works with no
   config file present.
 - Every user-facing change adds a bullet under `## [Unreleased]` in CHANGELOG.md.
+
+## Release
+
+Set `version` in `gradle.properties`, move the `## [Unreleased]` notes under a dated `## [x.y.z]`
+heading in CHANGELOG.md, merge, then push a signed tag: `git tag -s vx.y.z -m vx.y.z && git push origin vx.y.z`.
+`release.yml` builds the jar and publishes to GitHub and CurseForge with `mc-publish` using the
+`CURSEFORGE_TOKEN` secret and the project id at the TODO in the workflow.
 
 ## Standards
 

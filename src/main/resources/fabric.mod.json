@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "regionalresources",
+  "version": "${version}",
+  "name": "Regional Resources",
+  "description": "Locks configured ores and wild crops to seeded chunk regions, so each region is known for one resource and larger clusters of it.",
+  "authors": ["cjber"],
+  "contact": {
+    "homepage": "https://peon.gg/requests/129",
+    "sources": "https://github.com/cjber/regional-resources",
+    "issues": "https://github.com/cjber/regional-resources/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/regionalresources/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.cjber.regionalresources.RegionalResources"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
