@@ -188,7 +188,7 @@ public final class RegionalConfig {
       if (resource == null) {
         continue;
       }
-      resource.type = resource.type == null ? "" : resource.type.toLowerCase(Locale.ROOT);
+      resource.type = resource.type == null ? "" : resource.type.trim().toLowerCase(Locale.ROOT);
       resource.id = resource.id == null ? "" : resource.id.toLowerCase(Locale.ROOT).trim();
       if (!ID.matcher(resource.id).matches()
           || seen.contains(resource.id)
@@ -198,6 +198,7 @@ public final class RegionalConfig {
       if (!validLocation(resource.block)) {
         continue;
       }
+      resource.block = resource.block.trim();
       if (resource.deepslateBlock == null) {
         resource.deepslateBlock = "";
       } else {

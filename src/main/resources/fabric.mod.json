@@ -11,6 +11,7 @@
     "issues": "https://github.com/cjber/regional-resources/issues"
   },
   "license": "MIT",
+  "icon": "assets/regionalresources/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": ["dev.cjber.regionalresources.RegionalResources"]

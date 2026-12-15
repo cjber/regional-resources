@@ -5,6 +5,8 @@ import dev.cjber.regionalresources.config.RegionalConfig;
 import dev.cjber.regionalresources.config.ResourceConfig;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,6 +35,8 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
     ORE,
     CROP
   }
+
+  private static final Set<String> WARNED_BLOCKS = ConcurrentHashMap.newKeySet();
 
   private final Kind kind;
 
@@ -84,9 +88,9 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
     if (kind == Kind.ORE) {
       BlockState deepslateState = resolveState(resource.deepslateBlock, true);
       return placeOre(
-          level, chunk, resource, state, deepslateState == null ? state : deepslateState);
+          level, chunk, resource, state, deepslateState == null ? state : deepslateState, config.salt);
     }
-    return placeCrop(level, chunk, resource, state);
+    return placeCrop(level, chunk, resource, state, config.salt);
   }
 
   private boolean placeOre(
@@ -94,7 +98,8 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
       ChunkPos chunk,
       ResourceConfig resource,
       BlockState state,
-      BlockState deepslateState) {
+      BlockState deepslateState,
+      long salt) {
     int minX = chunk.getMinBlockX();
     int maxX = chunk.getMaxBlockX();
     int minZ = chunk.getMinBlockZ();
@@ -110,7 +115,7 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
           RandomSource.create(
               RegionMath.randomSeed(
                   level.getSeed(),
-                  RegionalResources.config().salt,
+                  salt,
                   chunk.x,
                   chunk.z,
                   resource.id,
@@ -163,7 +168,11 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
   }
 
   private boolean placeCrop(
-      WorldGenLevel level, ChunkPos chunk, ResourceConfig resource, BlockState cropState) {
+      WorldGenLevel level,
+      ChunkPos chunk,
+      ResourceConfig resource,
+      BlockState cropState,
+      long salt) {
     BlockState agedCrop = withMaxAge(cropState);
     int minX = chunk.getMinBlockX();
     int maxX = chunk.getMaxBlockX();
@@ -175,7 +184,7 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
           RandomSource.create(
               RegionMath.randomSeed(
                   level.getSeed(),
-                  RegionalResources.config().salt,
+                  salt,
                   chunk.x,
                   chunk.z,
                   resource.id,
@@ -278,7 +287,7 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
       return null;
     }
     Optional<Block> block = BuiltInRegistries.BLOCK.getOptional(location);
-    if (block.isEmpty() && !optional) {
+    if (block.isEmpty() && !optional && WARNED_BLOCKS.add(blockId)) {
       RegionalResources.LOGGER.warn("Unknown block {} in Regional Resources config", blockId);
     }
     return block.map(Block::defaultBlockState).orElse(null);
