@@ -26,7 +26,7 @@ public final class RegionalGameTest implements FabricGameTest {
     ServerLevel level = helper.getLevel();
     RegionalConfig previous = RegionalResources.config();
     try {
-      int base = 1000 + (int) ((System.currentTimeMillis() / 1000L) % 1000000L);
+      int base = 1000 + (int) ((System.nanoTime() / 1_000_000L) % 1_000_000L);
       checkWorldgenRegistered(level);
       checkOreLocking(level, base);
       checkClusterSize(level, base + 100);
