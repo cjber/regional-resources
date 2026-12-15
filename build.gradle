@@ -3,6 +3,14 @@ plugins {
 	id 'com.diffplug.spotless' version '8.12.0'
 }
 
+repositories {
+	maven {
+		name = 'MavenCentralMirror'
+		url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+	}
+	mavenCentral()
+}
+
 loom {
 	splitEnvironmentSourceSets()
 
