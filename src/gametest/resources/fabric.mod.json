@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "regionalresources-gametest",
+  "version": "1.0.0",
+  "name": "Regional Resources game tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "dev.cjber.regionalresources.gametest.RegionalGameTest"
+    ]
+  }
+}
