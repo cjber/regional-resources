@@ -9,7 +9,7 @@ Regional Resources makes ores and wild crops belong to places. It splits the Ove
 
 ## Configure
 
-The mod writes `config/regional-resources.json` on first start. Edit it and reload or restart.
+The mod writes `config/regional-resources.json` on first start. Restart after editing it. On a server, `/regional_resources reload` reloads placement settings for newly generated chunks, but changes to `replace` lists need a restart.
 
 - `regionChunks`: side length of a region in chunks.
 - `salt`: changes the seeded region map without changing the world seed.

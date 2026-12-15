@@ -54,7 +54,7 @@ jobs:
         if: failure()
         with:
           name: gametest-logs
-          path: run/gametest/logs/
+          path: build/run/gameTest/logs/
 
   workflows:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft

@@ -78,6 +78,17 @@ class ConfigTest {
   }
 
   @Test
+  void invalidBiomeFiltersDoNotWidenToAllBiomes() {
+    RegionalConfig config = new RegionalConfig();
+    ResourceConfig resource = resource("gold", "ore", "minecraft:gold_ore");
+    resource.biomes = List.of("bad biome", "#bad");
+    config.resources = List.of(resource);
+    config.normalize();
+    assertEquals(1, config.resources.size());
+    assertEquals(List.of(""), config.resources.get(0).biomes);
+  }
+
+  @Test
   void rejectsEmptyJson() {
     assertThrows(JsonParseException.class, () -> ConfigLoader.parse("null"));
   }

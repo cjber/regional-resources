@@ -253,10 +253,12 @@ public final class RegionalConfig {
     if (values == null) {
       return cleaned;
     }
+    boolean hadEntry = false;
     for (String value : values) {
-      if (value == null) {
+      if (value == null || value.isBlank()) {
         continue;
       }
+      hadEntry = true;
       String trimmed = value.trim();
       if (trimmed.startsWith("#")) {
         if (validLocation(trimmed.substring(1))) {
@@ -265,6 +267,10 @@ public final class RegionalConfig {
       } else if (validLocation(trimmed)) {
         cleaned.add(trimmed);
       }
+    }
+    if (hadEntry && cleaned.isEmpty()) {
+      // Keep the resource restricted to no biome instead of widening it to all biomes.
+      cleaned.add("");
     }
     return cleaned;
   }

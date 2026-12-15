@@ -119,11 +119,13 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
           RandomSource.create(
               RegionMath.randomSeed(
                   level.getSeed(), salt, chunk.x, chunk.z, resource.id, "ore-" + cluster));
-      int centerX = minX + random.nextInt(16);
-      int centerZ = minZ + random.nextInt(16);
-      int centerY = minY + random.nextInt(maxY - minY + 1);
       int radius = Math.max(1, (int) Math.ceil(Math.cbrt(resource.clusterSize)));
       int radiusY = Math.max(1, (radius + 1) / 2);
+      int horizontalMargin = Math.min(radius, 7);
+      int verticalMargin = Math.min(radiusY, (maxY - minY) / 2);
+      int centerX = minX + horizontalMargin + random.nextInt(16 - horizontalMargin * 2);
+      int centerZ = minZ + horizontalMargin + random.nextInt(16 - horizontalMargin * 2);
+      int centerY = minY + verticalMargin + random.nextInt(maxY - minY + 1 - verticalMargin * 2);
       int placed = 0;
       int checks = 0;
       int maxChecks = Math.max(64, resource.clusterSize * 16);
@@ -257,6 +259,9 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
     }
     Holder<Biome> biome = level.getBiome(pos);
     for (String filter : biomeFilters) {
+      if (filter == null || filter.isBlank()) {
+        continue;
+      }
       if (filter.startsWith("#")) {
         ResourceLocation location = ResourceLocation.tryParse(filter.substring(1));
         if (location != null && biome.is(TagKey.create(Registries.BIOME, location))) {
