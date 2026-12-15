@@ -73,11 +73,11 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
     if ((kind == Kind.ORE && !resource.isOre()) || (kind == Kind.CROP && !resource.isCrop())) {
       return false;
     }
+    int sampleX = chunk.getMinBlockX() + 8;
+    int sampleZ = chunk.getMinBlockZ() + 8;
     BlockPos biomeSample =
         new BlockPos(
-            chunk.getMinBlockX() + 8,
-            level.getMinBuildHeight() + level.getHeight() / 2,
-            chunk.getMinBlockZ() + 8);
+            sampleX, level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, sampleX, sampleZ), sampleZ);
     if (!biomeAllowed(level, biomeSample, resource.biomes)) {
       return false;
     }

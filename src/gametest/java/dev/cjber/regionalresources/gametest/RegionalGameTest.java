@@ -72,7 +72,7 @@ public final class RegionalGameTest implements FabricGameTest {
 
   private static void checkOreLocking(ServerLevel level, int base) {
     RegionalConfig config = new RegionalConfig();
-    config.regionChunks = 1;
+    config.regionChunks = 2;
     config.salt = 77L;
     config.emptyWeight = 0.0;
     ResourceConfig gold = ore("gold", "minecraft:gold_block", 4);
@@ -82,24 +82,45 @@ public final class RegionalGameTest implements FabricGameTest {
     RegionalResources.replaceConfig(config);
     List<RegionMath.WeightedResource> weights = RegionalResources.weightedResources(config);
 
-    ChunkPos goldChunk = null;
-    ChunkPos diamondChunk = null;
-    for (int x = base; x < base + 40 && (goldChunk == null || diamondChunk == null); x++) {
-      ChunkPos candidate = new ChunkPos(x, base);
+    int regionBase = base / 4;
+    RegionMath.RegionKey goldRegion = null;
+    RegionMath.RegionKey diamondRegion = null;
+    for (int x = regionBase;
+        x < regionBase + 80 && (goldRegion == null || diamondRegion == null);
+        x++) {
       int selected =
           RegionMath.selectResource(
-              level.getSeed(), config.salt, candidate.x, candidate.z, weights, config.emptyWeight);
-      if (selected == 0 && goldChunk == null) {
-        goldChunk = candidate;
-      } else if (selected == 1 && diamondChunk == null) {
-        diamondChunk = candidate;
+              level.getSeed(), config.salt, x, regionBase, weights, config.emptyWeight);
+      if (selected == 0 && goldRegion == null) {
+        goldRegion = new RegionMath.RegionKey(x, regionBase);
+      } else if (selected == 1 && diamondRegion == null) {
+        diamondRegion = new RegionMath.RegionKey(x, regionBase);
       }
     }
-    require(goldChunk != null, "a region is assigned gold");
-    require(diamondChunk != null, "a region is assigned diamond");
+    require(goldRegion != null, "a region is assigned gold");
+    require(diamondRegion != null, "a region is assigned diamond");
 
-    checkOreChunk(level, goldChunk, Blocks.GOLD_BLOCK, Blocks.DIAMOND_BLOCK, 4);
-    checkOreChunk(level, diamondChunk, Blocks.DIAMOND_BLOCK, Blocks.GOLD_BLOCK, 4);
+    checkLockedRegion(
+        level, goldRegion, config.regionChunks, Blocks.GOLD_BLOCK, Blocks.DIAMOND_BLOCK);
+    checkLockedRegion(
+        level, diamondRegion, config.regionChunks, Blocks.DIAMOND_BLOCK, Blocks.GOLD_BLOCK);
+  }
+
+  private static void checkLockedRegion(
+      ServerLevel level,
+      RegionMath.RegionKey region,
+      int regionChunks,
+      net.minecraft.world.level.block.Block expected,
+      net.minecraft.world.level.block.Block forbidden) {
+    int chunkX = region.x() * regionChunks;
+    int chunkZ = region.z() * regionChunks;
+    checkOreChunk(level, new ChunkPos(chunkX, chunkZ), expected, forbidden, 4);
+    checkOreChunk(
+        level,
+        new ChunkPos(chunkX + regionChunks - 1, chunkZ + regionChunks - 1),
+        expected,
+        forbidden,
+        4);
   }
 
   private static void checkClusterSize(ServerLevel level, int base) {
