@@ -4,6 +4,16 @@ All notable changes to this project are documented here, in [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- `/regional_resources find <resource> [radius]` reports the nearest region locked to a configured resource, with its region, block position and distance.
+- Wild sweet berries are a default crop resource, and vanilla sweet berry patches are removed so they only grow in locked regions.
+
+### Changed
+
+- `/regional_resources info` says when a locked resource is restricted to other biomes and does not generate in the current chunk.
+- Command replies are localised with English fallbacks, so clients without the mod still read them.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added
