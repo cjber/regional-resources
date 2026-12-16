@@ -27,3 +27,7 @@ The mod writes `config/regional-resources.json` on first start. Restart after ed
   - `biomes`: optional list of biome ids or `#tags`; empty means all Overworld biomes.
 
 Requires Minecraft 1.21.1, Fabric Loader and Fabric API.
+
+## Screenshots
+
+![The regional resources info command in chat showing the current chunk region and resource](screenshots/region-info.png)
