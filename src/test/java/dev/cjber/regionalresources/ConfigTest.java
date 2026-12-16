@@ -28,9 +28,13 @@ class ConfigTest {
       assertEquals(expected.type, actual.type);
       assertEquals(expected.block, actual.block);
       assertEquals(expected.deepslateBlock, actual.deepslateBlock);
+      assertEquals(expected.weight, actual.weight);
+      assertEquals(expected.minY, actual.minY);
+      assertEquals(expected.maxY, actual.maxY);
       assertEquals(expected.clusterSize, actual.clusterSize);
       assertEquals(expected.clustersPerChunk, actual.clustersPerChunk);
       assertEquals(expected.replace, actual.replace);
+      assertEquals(expected.biomes, actual.biomes);
     }
   }
 
@@ -40,6 +44,21 @@ class ConfigTest {
     assertTrue(defaults.resources.stream().anyMatch(ResourceConfig::isOre));
     assertTrue(defaults.resources.stream().anyMatch(ResourceConfig::isCrop));
     assertTrue(defaults.resources.stream().anyMatch(r -> r.id.equals("pumpkin") && r.isCrop()));
+    assertTrue(defaults.resources.stream().anyMatch(r -> r.id.equals("melon") && r.isCrop()));
+    assertTrue(
+        defaults.resources.stream()
+            .anyMatch(r ->
+                r.id.equals("sweet_berry")
+                    && r.isCrop()
+                    && r.block.equals("minecraft:sweet_berry_bush")
+                    && r.replace.contains("minecraft:patch_berry_common")
+                    && r.replace.contains("minecraft:patch_berry_rare")));
+    for (String ore :
+        List.of("iron", "copper", "coal", "gold", "diamond", "redstone", "lapis", "emerald")) {
+      assertTrue(
+          defaults.resources.stream().anyMatch(r -> r.id.equals(ore) && r.isOre()),
+          "default config includes " + ore);
+    }
     assertTrue(defaults.resources.stream().anyMatch(r -> r.id.equals("iron") && r.isOre()));
   }
 
