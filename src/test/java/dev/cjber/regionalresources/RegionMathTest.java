@@ -2,9 +2,12 @@ package dev.cjber.regionalresources;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.cjber.regionalresources.world.RegionMath;
+import dev.cjber.regionalresources.world.RegionMath.FoundRegion;
 import dev.cjber.regionalresources.world.RegionMath.RegionKey;
 import dev.cjber.regionalresources.world.RegionMath.WeightedResource;
 import java.util.List;
@@ -90,5 +93,88 @@ class RegionMathTest {
     double first = RegionMath.unitDouble(99L);
     assertTrue(first >= 0.0 && first < 1.0);
     assertNotEquals(first, RegionMath.unitDouble(100L));
+  }
+
+  @Test
+  void findNearestReturnsOriginWhenItMatches() {
+    List<WeightedResource> one = List.of(new WeightedResource("iron", 1.0));
+    FoundRegion found = RegionMath.findNearest(11L, 3L, -4, 6, 0, one, 0.0, 0);
+    assertNotNull(found);
+    assertEquals(-4, found.regionX());
+    assertEquals(6, found.regionZ());
+    assertEquals(0, found.resourceIndex());
+  }
+
+  @Test
+  void findNearestFindsTheClosestMatchingRegion() {
+    int originX = -7;
+    int originZ = 5;
+    int radius = 24;
+    FoundRegion found = RegionMath.findNearest(42L, 7L, originX, originZ, 1, TWO, 0.0, radius);
+    assertNotNull(found);
+    assertEquals(1, RegionMath.selectResource(42L, 7L, found.regionX(), found.regionZ(), TWO, 0.0));
+    assertTrue(found.regionX() >= originX - radius && found.regionX() <= originX + radius);
+    assertTrue(found.regionZ() >= originZ - radius && found.regionZ() <= originZ + radius);
+    long bestDistance = distanceSquared(originX, originZ, found.regionX(), found.regionZ());
+    int foundDx = found.regionX() - originX;
+    int foundDz = found.regionZ() - originZ;
+    for (int dx = -radius; dx <= radius; dx++) {
+      for (int dz = -radius; dz <= radius; dz++) {
+        int selected = RegionMath.selectResource(42L, 7L, originX + dx, originZ + dz, TWO, 0.0);
+        if (selected != 1) {
+          continue;
+        }
+        long distance = (long) dx * dx + (long) dz * dz;
+        assertTrue(
+            distance >= bestDistance,
+            "found " + found + " but a closer match is at " + dx + "," + dz);
+        if (distance == bestDistance) {
+          assertTrue(
+              dx > foundDx || (dx == foundDx && dz >= foundDz),
+              "found "
+                  + found
+                  + " but an equal match with smaller coordinates is at "
+                  + dx
+                  + ","
+                  + dz);
+        }
+      }
+    }
+  }
+
+  @Test
+  void findNearestRespectsRadiusAndTargetContract() {
+    int originX = 0;
+    int originZ = 0;
+    int originSelection = RegionMath.selectResource(5L, 9L, originX, originZ, TWO, 0.0);
+    int other = originSelection == 0 ? 1 : 0;
+    assertNull(RegionMath.findNearest(5L, 9L, originX, originZ, other, TWO, 0.0, 0));
+    assertNull(RegionMath.findNearest(5L, 9L, originX, originZ, -1, TWO, 0.0, 4));
+    assertNull(RegionMath.findNearest(5L, 9L, originX, originZ, 2, TWO, 0.0, 4));
+    assertNull(RegionMath.findNearest(5L, 9L, originX, originZ, 0, TWO, 0.0, -1));
+    List<WeightedResource> withZero =
+        List.of(new WeightedResource("iron", 1.0), new WeightedResource("ghost", 0.0));
+    assertNull(RegionMath.findNearest(5L, 9L, originX, originZ, 1, withZero, 0.0, 8));
+    assertNull(RegionMath.findNearest(5L, 9L, originX, originZ, 0, null, 0.0, 8));
+  }
+
+  @Test
+  void findNearestIsDeterministicAndHandlesEmptyRegions() {
+    FoundRegion first = RegionMath.findNearest(77L, 1L, 2, -3, 0, TWO, 1.0, 16);
+    FoundRegion second = RegionMath.findNearest(77L, 1L, 2, -3, 0, TWO, 1.0, 16);
+    assertEquals(first, second);
+    assertNotNull(first);
+    for (int x = 0; x < 64; x++) {
+      for (int z = 0; z < 64; z++) {
+        assertEquals(-1, RegionMath.selectResource(5L, 5L, x, z, List.of(), 0.0));
+      }
+    }
+    assertNull(RegionMath.findNearest(5L, 5L, 0, 0, 0, List.of(), 0.0, 4));
+  }
+
+  private static long distanceSquared(int x1, int z1, int x2, int z2) {
+    long dx = x2 - x1;
+    long dz = z2 - z1;
+    return dx * dx + dz * dz;
   }
 }
