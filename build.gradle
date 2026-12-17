@@ -17,6 +17,7 @@ loom {
 	mods {
 		"regionalresources" {
 			sourceSet sourceSets.main
+			sourceSet sourceSets.client
 		}
 	}
 }

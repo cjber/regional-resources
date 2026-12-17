@@ -6,6 +6,7 @@ All notable changes to this project are documented here, in [Keep a Changelog](h
 
 ### Added
 
+- `scripts/capture.sh` recaptures the documentation screenshots in a fresh world with a client-side screenshot mode.
 - `/regional_resources find <resource> [radius]` reports the nearest region locked to a configured resource, with its region, block position and distance.
 - Wild sweet berries are a default crop resource, and vanilla sweet berry patches are removed so they only grow in locked regions.
 

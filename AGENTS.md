@@ -9,6 +9,7 @@ crops to seeded chunk regions. It answers https://peon.gg/requests/129.
 ./gradlew spotlessApply                       # format (google-java-format)
 ./gradlew --no-daemon spotlessCheck build runGameTest   # gate: format, -Xlint:all -Werror compile, JUnit tests, jar, headless game tests
 ./gradlew runClient                           # the game with the mod loaded (use Xvfb with a repo-local run directory)
+scripts/capture.sh                            # recapture docs/screenshots in a fresh world (REGIONAL_SCREENSHOT=1, Xvfb)
 ```
 
 Release: set `version` in `gradle.properties`, move `## [Unreleased]` notes under a dated `## [x.y.z]`
@@ -33,8 +34,3 @@ from `CHANGELOG.md`, and uploads to CurseForge when `CURSEFORGE_TOKEN` is set.
   to RS-18 are managed outside the repo.
 - `game-mod`: MOD-* requirements for cjber game mods.
 - `minecraft-mod`: Fabric commands, tests, CI and release layout.
-
-## Waivers
-
-- MOD-11: the existing screenshot is a real in-game capture, but recapture is not scripted yet; a
-  `scripts/capture.sh` scene needs client automation that is not in place.

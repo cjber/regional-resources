@@ -33,4 +33,10 @@ Requires Minecraft 1.21.1, Fabric Loader and Fabric API. Works in singleplayer a
 
 ## Screenshots
 
-![The regional resources info command in chat showing the current chunk region and resource](screenshots/region-info.png)
+![An iron cluster exposed in a cut-away cavern, the deposit a region locks to one resource](screenshots/iron-cluster.png)
+
+![The find command in chat naming the nearest pumpkin region, with the pumpkin patch in view](screenshots/find-pumpkin.png)
+
+![A wild sweet berry patch growing in its locked region in a taiga](screenshots/sweet-berry-patch.png)
+
+![The info command in chat reporting a melon region, with the melon patch in view](screenshots/region-info.png)

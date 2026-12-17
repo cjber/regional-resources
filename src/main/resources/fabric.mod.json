@@ -14,7 +14,8 @@
   "icon": "assets/regionalresources/icon.png",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.cjber.regionalresources.RegionalResources"]
+    "main": ["dev.cjber.regionalresources.RegionalResources"],
+    "client": ["dev.cjber.regionalresources.client.RegionalResourcesClient"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

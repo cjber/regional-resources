@@ -7,9 +7,15 @@ A Fabric mod for Minecraft 1.21.1 that locks ores and wild crops to seeded regio
 [![CI](https://github.com/cjber/regional-resources/actions/workflows/ci.yml/badge.svg)](https://github.com/cjber/regional-resources/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/cjber/regional-resources)](https://github.com/cjber/regional-resources/releases)
 
-![The regional resources info command in chat showing the current chunk's region and locked resource](docs/screenshots/region-info.png)
+![An iron cluster exposed in a cut-away cavern, the deposit a region locks to one resource](docs/screenshots/iron-cluster.png)
 
-`/regional_resources info` shows the region for your chunk and the resource locked to it.
+![The find command in chat naming the nearest pumpkin region, with the pumpkin patch in view](docs/screenshots/find-pumpkin.png)
+
+![A wild sweet berry patch growing in its locked region in a taiga](docs/screenshots/sweet-berry-patch.png)
+
+![The info command in chat reporting a melon region, with the melon patch in view](docs/screenshots/region-info.png)
+
+`/regional_resources info` shows the region for your chunk and the resource locked to it. `/regional_resources find <resource>` points to the nearest region for a resource.
 
 ## Install
 
