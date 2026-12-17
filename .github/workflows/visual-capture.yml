@@ -25,7 +25,7 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: 'gradle'
-      - uses: cjber/forever-core/.github/actions/mod-visual-proof@375ff7c628948891de5e3ff67de3a228fd1d7d53 # main
+      - uses: cjber/forever-core/.github/actions/mod-visual-proof@d9022e374eb91e5c134c44d522df706c0c11382b # main
         with:
           mode: capture
         env:
