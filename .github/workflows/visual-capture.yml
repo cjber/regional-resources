@@ -1,0 +1,40 @@
+name: Visual capture
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Runs scripts/capture.sh on Xvfb for the dispatched ref and uploads the gallery with its capture record.
+  # Review each image against the mod look standard, then record the proof (game-mod MOD-11c).
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'gradle'
+      - uses: cjber/forever-core/.github/actions/mod-visual-proof@375ff7c628948891de5e3ff67de3a228fd1d7d53 # main
+        with:
+          mode: capture
+        env:
+          ALSOFT_DRIVERS: "null"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-capture
+          path: |
+            docs/screenshots/
+            media/
+            visual-proof-pending.json
+          if-no-files-found: error
