@@ -10,6 +10,8 @@ public final class RegionMath {
 
   public record WeightedResource(String id, double weight) {}
 
+  public record FoundRegion(int regionX, int regionZ, int resourceIndex) {}
+
   public static RegionKey regionOf(int chunkX, int chunkZ, int regionChunks) {
     int size = Math.max(1, regionChunks);
     return new RegionKey(Math.floorDiv(chunkX, size), Math.floorDiv(chunkZ, size));
@@ -52,6 +54,50 @@ public final class RegionMath {
       }
     }
     return -1;
+  }
+
+  /**
+   * Finds the nearest region assigned to the resource at targetIndex, scanning at most maxRadius
+   * regions in each direction from the origin region. Ties prefer the smaller region x, then the
+   * smaller region z. Returns null when no matching region is inside the radius.
+   */
+  public static FoundRegion findNearest(
+      long worldSeed,
+      long salt,
+      int originRegionX,
+      int originRegionZ,
+      int targetIndex,
+      List<WeightedResource> resources,
+      double emptyWeight,
+      int maxRadius) {
+    if (resources == null || targetIndex < 0 || targetIndex >= resources.size() || maxRadius < 0) {
+      return null;
+    }
+    FoundRegion best = null;
+    long bestDistance = Long.MAX_VALUE;
+    for (int dx = -maxRadius; dx <= maxRadius; dx++) {
+      for (int dz = -maxRadius; dz <= maxRadius; dz++) {
+        long distance = (long) dx * dx + (long) dz * dz;
+        if (distance > bestDistance) {
+          continue;
+        }
+        if (best != null && distance == bestDistance) {
+          int bestDx = best.regionX() - originRegionX;
+          int bestDz = best.regionZ() - originRegionZ;
+          if (dx > bestDx || (dx == bestDx && dz >= bestDz)) {
+            continue;
+          }
+        }
+        int selected =
+            selectResource(
+                worldSeed, salt, originRegionX + dx, originRegionZ + dz, resources, emptyWeight);
+        if (selected == targetIndex) {
+          best = new FoundRegion(originRegionX + dx, originRegionZ + dz, selected);
+          bestDistance = distance;
+        }
+      }
+    }
+    return best;
   }
 
   /** Seed for one cluster inside a chunk, independent of cluster order and config order. */

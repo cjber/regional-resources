@@ -77,7 +77,7 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
     BlockPos biomeSample =
         new BlockPos(
             sampleX, level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, sampleX, sampleZ), sampleZ);
-    if (!biomeAllowed(level, biomeSample, resource.biomes)) {
+    if (!biomeAllowed(level.getBiome(biomeSample), resource.biomes)) {
       return false;
     }
     BlockState state = resolveState(resource.block, false);
@@ -252,12 +252,10 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
     return result;
   }
 
-  private static boolean biomeAllowed(
-      WorldGenLevel level, BlockPos pos, List<String> biomeFilters) {
+  public static boolean biomeAllowed(Holder<Biome> biome, List<String> biomeFilters) {
     if (biomeFilters == null || biomeFilters.isEmpty()) {
       return true;
     }
-    Holder<Biome> biome = level.getBiome(pos);
     for (String filter : biomeFilters) {
       if (filter == null || filter.isBlank()) {
         continue;

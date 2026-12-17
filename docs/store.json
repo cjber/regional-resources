@@ -1,0 +1,6 @@
+{
+  "name": "Regional Resources",
+  "summary": "Locks ores and wild crops to seeded chunk regions, so each region is known for one resource and larger clusters of it.",
+  "categories": ["World Generation", "Game Mechanics"],
+  "game_versions": ["1.21.1"]
+}

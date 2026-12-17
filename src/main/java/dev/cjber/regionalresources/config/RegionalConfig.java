@@ -127,6 +127,15 @@ public final class RegionalConfig {
             1,
             "minecraft:patch_melon",
             "minecraft:patch_melon_sparse"));
+    config.resources.add(
+        crop(
+            "sweet_berry",
+            "minecraft:sweet_berry_bush",
+            1.0,
+            10,
+            1,
+            "minecraft:patch_berry_common",
+            "minecraft:patch_berry_rare"));
     return config;
   }
 
