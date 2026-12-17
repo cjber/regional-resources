@@ -4,6 +4,8 @@ All notable changes to this project are documented here, in [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Added
 
 - `scripts/capture.sh` recaptures the documentation screenshots in a fresh world with a client-side screenshot mode.
