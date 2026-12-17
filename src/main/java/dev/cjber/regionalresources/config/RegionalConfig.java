@@ -13,6 +13,10 @@ public final class RegionalConfig {
   public int regionChunks = 8;
   public long salt = 0L;
   public double emptyWeight = 3.0;
+
+  /** Largest radius, in regions, that find and the prospector's compass will search. */
+  public int maxFindRadius = 256;
+
   public List<ResourceConfig> resources = new ArrayList<>();
 
   public static RegionalConfig defaults() {
@@ -117,6 +121,45 @@ public final class RegionalConfig {
             1,
             "minecraft:ore_emerald"));
     config.resources.add(
+        nether(
+            ore(
+                "nether_quartz",
+                "minecraft:nether_quartz_ore",
+                "",
+                4.0,
+                10,
+                117,
+                14,
+                2,
+                "minecraft:ore_quartz_nether",
+                "minecraft:ore_quartz_deltas")));
+    config.resources.add(
+        nether(
+            ore(
+                "nether_gold",
+                "minecraft:nether_gold_ore",
+                "",
+                2.0,
+                10,
+                117,
+                10,
+                2,
+                "minecraft:ore_gold_nether",
+                "minecraft:ore_gold_deltas")));
+    config.resources.add(
+        nether(
+            ore(
+                "ancient_debris",
+                "minecraft:ancient_debris",
+                "",
+                1.0,
+                8,
+                119,
+                4,
+                1,
+                "minecraft:ore_debris_small",
+                "minecraft:ore_ancient_debris_large")));
+    config.resources.add(
         crop("pumpkin", "minecraft:pumpkin", 2.0, 16, 1, "minecraft:patch_pumpkin"));
     config.resources.add(
         crop(
@@ -163,6 +206,11 @@ public final class RegionalConfig {
     return resource;
   }
 
+  private static ResourceConfig nether(ResourceConfig resource) {
+    resource.dimension = ResourceConfig.NETHER;
+    return resource;
+  }
+
   private static ResourceConfig crop(
       String id,
       String block,
@@ -184,6 +232,7 @@ public final class RegionalConfig {
   /** Clamps numeric fields and drops resources that could never be placed safely. */
   public void normalize() {
     regionChunks = clamp(regionChunks, 1, 128);
+    maxFindRadius = clamp(maxFindRadius, 1, 512);
     if (!Double.isFinite(emptyWeight) || emptyWeight < 0) {
       emptyWeight = 0;
     }
@@ -205,6 +254,14 @@ public final class RegionalConfig {
         continue;
       }
       if (!validLocation(resource.block)) {
+        continue;
+      }
+      resource.dimension =
+          resource.dimension == null || resource.dimension.isBlank()
+              ? ResourceConfig.OVERWORLD
+              : resource.dimension.trim();
+      if (!ResourceConfig.OVERWORLD.equals(resource.dimension)
+          && !ResourceConfig.NETHER.equals(resource.dimension)) {
         continue;
       }
       resource.block = resource.block.trim();

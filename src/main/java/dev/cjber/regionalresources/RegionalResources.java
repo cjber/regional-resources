@@ -4,6 +4,7 @@ import dev.cjber.regionalresources.command.RegionalCommands;
 import dev.cjber.regionalresources.config.ConfigLoader;
 import dev.cjber.regionalresources.config.RegionalConfig;
 import dev.cjber.regionalresources.config.ResourceConfig;
+import dev.cjber.regionalresources.item.ProspectorsCompassItem;
 import dev.cjber.regionalresources.world.RegionMath;
 import dev.cjber.regionalresources.world.RegionalFeature;
 import java.io.IOException;
@@ -18,12 +19,15 @@ import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.biome.v1.ModificationPhase;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
@@ -48,6 +52,10 @@ public final class RegionalResources implements ModInitializer {
   private static final AtomicReference<RegionalConfig> CONFIG =
       new AtomicReference<>(RegionalConfig.defaults());
 
+  public static final ResourceLocation PROSPECTORS_COMPASS_ID = id("prospectors_compass");
+  public static final Item PROSPECTORS_COMPASS =
+      new ProspectorsCompassItem(new Item.Properties().stacksTo(1));
+
   public static RegionalConfig config() {
     return CONFIG.get();
   }
@@ -56,10 +64,17 @@ public final class RegionalResources implements ModInitializer {
     CONFIG.set(config);
   }
 
-  public static List<RegionMath.WeightedResource> weightedResources(RegionalConfig config) {
+  /**
+   * Weights in config order. A resource from another dimension keeps its index but weighs nothing,
+   * so adding a Nether resource never changes the Overworld region map.
+   */
+  public static List<RegionMath.WeightedResource> weightedResources(
+      RegionalConfig config, String dimension) {
     List<RegionMath.WeightedResource> weights = new ArrayList<>();
     for (ResourceConfig resource : config.resources) {
-      weights.add(new RegionMath.WeightedResource(resource.id, resource.weight));
+      weights.add(
+          new RegionMath.WeightedResource(
+              resource.id, resource.dimension.equals(dimension) ? resource.weight : 0.0));
     }
     return weights;
   }
@@ -74,6 +89,9 @@ public final class RegionalResources implements ModInitializer {
     Registry.register(BuiltInRegistries.FEATURE, id("regional_ore"), REGIONAL_ORE_FEATURE);
     Registry.register(BuiltInRegistries.FEATURE, id("regional_crop"), REGIONAL_CROP_FEATURE);
     registerBiomeModifications();
+    Registry.register(BuiltInRegistries.ITEM, PROSPECTORS_COMPASS_ID, PROSPECTORS_COMPASS);
+    ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
+        .register(entries -> entries.accept(PROSPECTORS_COMPASS));
     CommandRegistrationCallback.EVENT.register(
         (dispatcher, registryAccess, environment) -> RegionalCommands.register(dispatcher));
   }
@@ -82,19 +100,22 @@ public final class RegionalResources implements ModInitializer {
     BiomeModifications.create(id("worldgen"))
         .add(
             ModificationPhase.REMOVALS,
-            BiomeSelectors.foundInOverworld(),
+            BiomeSelectors.foundInOverworld().or(BiomeSelectors.foundInTheNether()),
             context -> removeReplacedFeatures(context))
         .add(
             ModificationPhase.ADDITIONS,
+            BiomeSelectors.foundInOverworld().or(BiomeSelectors.foundInTheNether()),
+            context ->
+                context
+                    .getGenerationSettings()
+                    .addFeature(GenerationStep.Decoration.UNDERGROUND_ORES, REGIONAL_ORE_KEY))
+        .add(
+            ModificationPhase.ADDITIONS,
             BiomeSelectors.foundInOverworld(),
-            context -> {
-              context
-                  .getGenerationSettings()
-                  .addFeature(GenerationStep.Decoration.UNDERGROUND_ORES, REGIONAL_ORE_KEY);
-              context
-                  .getGenerationSettings()
-                  .addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, REGIONAL_CROP_KEY);
-            });
+            context ->
+                context
+                    .getGenerationSettings()
+                    .addFeature(GenerationStep.Decoration.VEGETAL_DECORATION, REGIONAL_CROP_KEY));
   }
 
   private static void removeReplacedFeatures(BiomeModificationContext context) {

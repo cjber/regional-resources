@@ -8,6 +8,7 @@ import dev.cjber.regionalresources.RegionalResources;
 import dev.cjber.regionalresources.config.RegionalConfig;
 import dev.cjber.regionalresources.config.ResourceConfig;
 import dev.cjber.regionalresources.world.RegionMath;
+import dev.cjber.regionalresources.world.RegionSearch;
 import dev.cjber.regionalresources.world.RegionalFeature;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +23,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 public final class RegionalCommands {
   public static final int DEFAULT_FIND_RADIUS = 32;
-  public static final int MAX_FIND_RADIUS = 256;
 
   private RegionalCommands() {}
 
@@ -44,10 +44,14 @@ public final class RegionalCommands {
                               }
                               return builder.buildFuture();
                             })
-                            .executes(context -> find(context, DEFAULT_FIND_RADIUS))
+                            .executes(context ->
+                                find(
+                                    context,
+                                    Math.min(
+                                        DEFAULT_FIND_RADIUS,
+                                        RegionalResources.config().maxFindRadius)))
                             .then(
-                                Commands.argument(
-                                        "radius", IntegerArgumentType.integer(1, MAX_FIND_RADIUS))
+                                Commands.argument("radius", IntegerArgumentType.integer(1))
                                     .executes(context ->
                                         find(
                                             context,
@@ -94,7 +98,7 @@ public final class RegionalCommands {
             config.salt,
             region.x(),
             region.z(),
-            RegionalResources.weightedResources(config),
+            RegionalResources.weightedResources(config, RegionSearch.dimensionOf(level)),
             config.emptyWeight);
     Component resource =
         selected >= 0 && selected < config.resources.size()
@@ -121,46 +125,48 @@ public final class RegionalCommands {
     CommandSourceStack source = context.getSource();
     String resourceId = StringArgumentType.getString(context, "resource");
     RegionalConfig config = RegionalResources.config();
-    int target = -1;
-    for (int i = 0; i < config.resources.size(); i++) {
-      if (config.resources.get(i).id.equals(resourceId)) {
-        target = i;
+    ResourceConfig chosen = null;
+    for (ResourceConfig resource : config.resources) {
+      if (resource.id.equals(resourceId)) {
+        chosen = resource;
         break;
       }
     }
-    if (target < 0) {
+    if (chosen == null) {
       List<String> ids = new ArrayList<>();
       for (ResourceConfig resource : config.resources) {
         ids.add(resource.id);
       }
       String configured = ids.isEmpty() ? "none" : String.join(", ", ids);
-      Component message =
+      source.sendFailure(
           Component.translatableWithFallback(
               "commands.regionalresources.find.unknown",
               "Unknown resource %s. Configured resources: %s.",
               resourceId,
-              configured);
-      source.sendFailure(message);
+              configured));
       return 0;
     }
     ServerLevel level = source.getLevel();
+    if (!chosen.dimension.equals(RegionSearch.dimensionOf(level))) {
+      source.sendFailure(
+          Component.translatableWithFallback(
+              "commands.regionalresources.find.dimension",
+              "%s does not generate in this dimension.",
+              chosen.id));
+      return 0;
+    }
+    if (radius > config.maxFindRadius) {
+      source.sendFailure(
+          Component.translatableWithFallback(
+              "commands.regionalresources.find.radius",
+              "The search radius is capped at %s regions on this server.",
+              config.maxFindRadius));
+      return 0;
+    }
     BlockPos pos = BlockPos.containing(source.getPosition());
-    int chunkX = Math.floorDiv(pos.getX(), 16);
-    int chunkZ = Math.floorDiv(pos.getZ(), 16);
-    RegionMath.RegionKey origin = RegionMath.regionOf(chunkX, chunkZ, config.regionChunks);
-    RegionMath.FoundRegion found =
-        RegionMath.findNearest(
-            level.getSeed(),
-            config.salt,
-            origin.x(),
-            origin.z(),
-            target,
-            RegionalResources.weightedResources(config),
-            config.emptyWeight,
-            radius);
-    ResourceConfig chosen = config.resources.get(target);
+    RegionSearch.Nearest nearest = RegionSearch.nearest(level, config, chosen, pos, radius);
     Component label = resourceLabel(chosen);
-    if (found == null) {
+    if (nearest == null) {
       source.sendFailure(
           Component.translatableWithFallback(
               "commands.regionalresources.find.none",
@@ -169,23 +175,17 @@ public final class RegionalCommands {
               radius));
       return 0;
     }
-    int regionSize = config.regionChunks * 16;
-    int centerX = found.regionX() * regionSize + regionSize / 2;
-    int centerZ = found.regionZ() * regionSize + regionSize / 2;
-    long dx = (long) centerX - pos.getX();
-    long dz = (long) centerZ - pos.getZ();
-    long distance = Math.round(Math.sqrt((double) (dx * dx + dz * dz)));
     source.sendSuccess(
         () ->
             Component.translatableWithFallback(
                 "commands.regionalresources.find.found",
                 "Nearest %s is in region %s, %s around block %s, %s (%s blocks away).",
                 label,
-                found.regionX(),
-                found.regionZ(),
-                centerX,
-                centerZ,
-                distance),
+                nearest.regionX(),
+                nearest.regionZ(),
+                nearest.centreX(),
+                nearest.centreZ(),
+                nearest.distance()),
         false);
     return 1;
   }

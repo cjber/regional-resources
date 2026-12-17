@@ -63,7 +63,7 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
             config.salt,
             region.x(),
             region.z(),
-            RegionalResources.weightedResources(config),
+            RegionalResources.weightedResources(config, RegionSearch.dimensionOf(level.getLevel())),
             config.emptyWeight);
     if (selected < 0 || selected >= config.resources.size()) {
       return false;
@@ -154,7 +154,8 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
         BlockState target = null;
         if (current.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES)) {
           target = deepslateState;
-        } else if (current.is(BlockTags.STONE_ORE_REPLACEABLES)) {
+        } else if (current.is(BlockTags.STONE_ORE_REPLACEABLES)
+            || current.is(BlockTags.BASE_STONE_NETHER)) {
           target = state;
         }
         if (target == null) {

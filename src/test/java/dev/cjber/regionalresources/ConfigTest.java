@@ -20,12 +20,14 @@ class ConfigTest {
     assertEquals(defaults.regionChunks, parsed.regionChunks);
     assertEquals(defaults.salt, parsed.salt);
     assertEquals(defaults.emptyWeight, parsed.emptyWeight);
+    assertEquals(defaults.maxFindRadius, parsed.maxFindRadius);
     assertEquals(defaults.resources.size(), parsed.resources.size());
     for (int i = 0; i < defaults.resources.size(); i++) {
       ResourceConfig expected = defaults.resources.get(i);
       ResourceConfig actual = parsed.resources.get(i);
       assertEquals(expected.id, actual.id);
       assertEquals(expected.type, actual.type);
+      assertEquals(expected.dimension, actual.dimension);
       assertEquals(expected.block, actual.block);
       assertEquals(expected.deepslateBlock, actual.deepslateBlock);
       assertEquals(expected.weight, actual.weight);
@@ -119,6 +121,53 @@ class ConfigTest {
     assertEquals(9, config.salt);
     assertFalse(config.resources == null);
     assertTrue(config.resources.isEmpty());
+  }
+
+  @Test
+  void defaultsPutTheNetherOresInTheNether() {
+    RegionalConfig defaults = RegionalConfig.defaults();
+    List<String> nether = new java.util.ArrayList<>();
+    for (ResourceConfig resource : defaults.resources) {
+      if (ResourceConfig.NETHER.equals(resource.dimension)) {
+        nether.add(resource.id);
+      } else {
+        assertEquals(ResourceConfig.OVERWORLD, resource.dimension, resource.id);
+      }
+    }
+    assertEquals(List.of("nether_quartz", "nether_gold", "ancient_debris"), nether);
+  }
+
+  @Test
+  void resourceWithoutDimensionDefaultsToTheOverworld() {
+    RegionalConfig config =
+        ConfigLoader.parse(
+            "{\"resources\": [{\"id\": \"tin\", \"type\": \"ore\", \"block\": \"minecraft:iron_ore\"}]}");
+    assertEquals(ResourceConfig.OVERWORLD, config.resources.get(0).dimension);
+  }
+
+  @Test
+  void unsupportedDimensionDropsTheResource() {
+    ResourceConfig end = resource("end_ore", "ore", "minecraft:iron_ore");
+    end.dimension = "minecraft:the_end";
+    ResourceConfig nether = resource("nether_ore", "ore", "minecraft:iron_ore");
+    nether.dimension = " minecraft:the_nether ";
+    RegionalConfig config = new RegionalConfig();
+    config.resources = new java.util.ArrayList<>(List.of(end, nether));
+    config.normalize();
+    assertEquals(1, config.resources.size());
+    assertEquals(ResourceConfig.NETHER, config.resources.get(0).dimension);
+  }
+
+  @Test
+  void maxFindRadiusIsClamped() {
+    RegionalConfig config = new RegionalConfig();
+    config.maxFindRadius = 0;
+    config.normalize();
+    assertEquals(1, config.maxFindRadius);
+    config.maxFindRadius = 100000;
+    config.normalize();
+    assertEquals(512, config.maxFindRadius);
+    assertEquals(256, new RegionalConfig().maxFindRadius);
   }
 
   private static ResourceConfig resource(String id, String type, String block) {

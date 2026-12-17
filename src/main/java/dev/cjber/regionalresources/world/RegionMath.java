@@ -100,6 +100,29 @@ public final class RegionMath {
     return best;
   }
 
+  public static final List<String> BEARINGS =
+      List.of(
+          "north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west");
+
+  /**
+   * Compass point of an offset, where north is negative z and east is positive x. Returns "here"
+   * for a zero offset.
+   */
+  public static String bearing(long dx, long dz) {
+    if (dx == 0 && dz == 0) {
+      return "here";
+    }
+    double degrees = Math.toDegrees(Math.atan2((double) dx, (double) -dz));
+    int sector = (int) Math.round(degrees / 45.0);
+    return BEARINGS.get(Math.floorMod(sector, 8));
+  }
+
+  /** Block coordinate of the middle of a region along one axis. */
+  public static int regionCentre(int region, int regionChunks) {
+    int size = Math.max(1, regionChunks) * 16;
+    return region * size + size / 2;
+  }
+
   /** Seed for one cluster inside a chunk, independent of cluster order and config order. */
   public static long randomSeed(
       long worldSeed, long salt, int chunkX, int chunkZ, String resourceId, String purpose) {

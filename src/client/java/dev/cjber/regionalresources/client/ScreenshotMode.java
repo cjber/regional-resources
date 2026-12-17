@@ -3,7 +3,9 @@ package dev.cjber.regionalresources.client;
 import dev.cjber.regionalresources.RegionalResources;
 import dev.cjber.regionalresources.config.RegionalConfig;
 import dev.cjber.regionalresources.config.ResourceConfig;
+import dev.cjber.regionalresources.item.ProspectorsCompassItem;
 import dev.cjber.regionalresources.world.RegionMath;
+import dev.cjber.regionalresources.world.RegionSearch;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -24,13 +26,17 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
@@ -55,17 +61,44 @@ public final class ScreenshotMode {
     /** Run the find command from a neighbouring region with chat shown. */
     FIND,
     /** Run the info command inside the region with chat shown. */
-    INFO
+    INFO,
+    /** Stand beside a region edge holding the prospector's compass, HUD hidden. */
+    BORDER,
+    /** Use a tuned prospector's compass inside a region with the action bar shown. */
+    COMPASS
   }
 
-  private record Shot(String name, Kind kind, String resource, double distance, double height) {}
+  /**
+   * One capture. scanMin and scanMax bound the ore search in height; tuned is the resource the
+   * compass is set to for a COMPASS shot; settle is how many ticks pass between the scene being
+   * ready and the capture.
+   */
+  private record Shot(
+      String name,
+      Kind kind,
+      String resource,
+      double distance,
+      double height,
+      boolean nether,
+      int scanMin,
+      int scanMax,
+      String tuned,
+      int settle) {
+    Shot(String name, Kind kind, String resource, double distance, double height) {
+      this(name, kind, resource, distance, height, false, 8, 40, "", 80);
+    }
+  }
 
   private static final List<Shot> SHOTS =
       List.of(
           new Shot("iron-cluster", Kind.ORE, "iron", 7.0, 3.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0),
-          new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0));
+          new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0),
+          new Shot("region-border", Kind.BORDER, "iron", 0.0, 0.0),
+          new Shot(
+              "compass-reading", Kind.COMPASS, "melon", 10.0, 4.0, false, 8, 40, "diamond", 20),
+          new Shot("nether-quartz", Kind.ORE, "nether_quartz", 7.0, 3.0, true, 34, 100, "", 80));
 
   private static boolean enabled;
   private static int state;
@@ -78,6 +111,9 @@ public final class ScreenshotMode {
 
   /** Position the chat command runs from, so the answer is about the region in view. */
   private static Vec3 chatPosition = Vec3.ZERO;
+
+  /** Resource to tune the compass to before using it at frame time; empty for none. */
+  private static String compassTuned = "";
 
   private ScreenshotMode() {}
 
@@ -156,7 +192,8 @@ public final class ScreenshotMode {
     Shot shot = SHOTS.get(shotIndex);
     client.player.getAbilities().flying = true;
     if (stage == 0 && ticks >= 20) {
-      client.options.hideGui = shot.kind == Kind.ORE || shot.kind == Kind.CROP;
+      client.options.hideGui =
+          shot.kind == Kind.ORE || shot.kind == Kind.CROP || shot.kind == Kind.BORDER;
       runSetup(server, shot);
       stage = 1;
       ticks = 0;
@@ -164,7 +201,7 @@ public final class ScreenshotMode {
       runFrame(server);
       stage = 2;
       ticks = 0;
-    } else if (stage == 2 && ticks >= 80) {
+    } else if (stage == 2 && ticks >= shot.settle) {
       Screenshot.grab(
           client.gameDirectory, shot.name + ".png", client.getMainRenderTarget(), message -> {});
       stage = 3;
@@ -179,7 +216,7 @@ public final class ScreenshotMode {
   /** Finds the shot's scene on the server and teleports the player to its camera position. */
   private static void runSetup(IntegratedServer server, Shot shot) {
     server.execute(() -> {
-      ServerLevel level = server.overworld();
+      ServerLevel level = shot.nether ? server.getLevel(Level.NETHER) : server.overworld();
       for (String command :
           new String[] {
             "gamemode creative @a",
@@ -189,6 +226,7 @@ public final class ScreenshotMode {
             "gamerule doWeatherCycle false",
             "gamerule doMobSpawning false",
             "kill @e[type=!player]",
+            "clear @a",
             shot.kind == Kind.ORE
                 ? "effect give @a minecraft:night_vision infinite 0 true"
                 : "effect clear @a"
@@ -199,17 +237,25 @@ public final class ScreenshotMode {
         player.getAbilities().flying = true;
         player.onUpdateAbilities();
       }
+      if (shot.kind == Kind.BORDER || shot.kind == Kind.COMPASS) {
+        runCommand(server, level, "give @a regionalresources:prospectors_compass");
+      }
       RegionalConfig config = RegionalResources.config();
       ResourceConfig resource = resourceById(config, shot.resource);
       Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(resource.block));
       Block deepslateBlock =
-          resource.isOre()
+          resource.isOre() && !resource.deepslateBlock.isEmpty()
               ? BuiltInRegistries.BLOCK.get(ResourceLocation.parse(resource.deepslateBlock))
               : block;
-      List<int[]> candidates = candidateRegions(config, level.getSeed(), shot.resource);
+      List<int[]> candidates = candidateRegions(config, level, shot.resource);
       chatCommand = "";
+      compassTuned = shot.kind == Kind.COMPASS ? shot.tuned : "";
       for (int[] region : candidates) {
-        if (frameRegion(server, level, config, resource, block, deepslateBlock, region, shot)) {
+        boolean framed =
+            shot.kind == Kind.BORDER
+                ? frameBorder(server, level, config, region, shot)
+                : frameRegion(server, level, config, resource, block, deepslateBlock, region, shot);
+        if (framed) {
           return;
         }
       }
@@ -218,16 +264,20 @@ public final class ScreenshotMode {
   }
 
   private static void runFrame(IntegratedServer server) {
-    if (chatCommand.isEmpty()) {
-      return;
-    }
     server.execute(() -> {
       ServerPlayer player = server.getPlayerList().getPlayers().get(0);
-      server
-          .getCommands()
-          .performPrefixedCommand(
-              player.createCommandSourceStack().withPosition(chatPosition).withPermission(4),
-              chatCommand);
+      if (!chatCommand.isEmpty()) {
+        server
+            .getCommands()
+            .performPrefixedCommand(
+                player.createCommandSourceStack().withPosition(chatPosition).withPermission(4),
+                chatCommand);
+      }
+      if (!compassTuned.isEmpty()) {
+        ItemStack compass = player.getItemInHand(InteractionHand.MAIN_HAND);
+        ProspectorsCompassItem.setTarget(compass, compassTuned);
+        compass.use(player.serverLevel(), player, InteractionHand.MAIN_HAND);
+      }
     });
   }
 
@@ -241,12 +291,14 @@ public final class ScreenshotMode {
   }
 
   /** Regions assigned to the resource, nearest to the world origin first. */
-  private static List<int[]> candidateRegions(RegionalConfig config, long seed, String id) {
+  private static List<int[]> candidateRegions(RegionalConfig config, ServerLevel level, String id) {
+    long seed = level.getSeed();
+    String dimension = RegionSearch.dimensionOf(level);
     int target = config.resources.indexOf(resourceById(config, id));
     List<int[]> regions = new ArrayList<>();
     for (int x = -SEARCH_REGIONS; x <= SEARCH_REGIONS; x++) {
       for (int z = -SEARCH_REGIONS; z <= SEARCH_REGIONS; z++) {
-        if (assigned(config, seed, x, z) == target) {
+        if (assigned(config, seed, dimension, x, z) == target) {
           regions.add(new int[] {x, z});
         }
       }
@@ -255,13 +307,14 @@ public final class ScreenshotMode {
     return regions.subList(0, Math.min(MAX_CANDIDATES, regions.size()));
   }
 
-  private static int assigned(RegionalConfig config, long seed, int regionX, int regionZ) {
+  private static int assigned(
+      RegionalConfig config, long seed, String dimension, int regionX, int regionZ) {
     return RegionMath.selectResource(
         seed,
         config.salt,
         regionX,
         regionZ,
-        RegionalResources.weightedResources(config),
+        RegionalResources.weightedResources(config, dimension),
         config.emptyWeight);
   }
 
@@ -280,8 +333,12 @@ public final class ScreenshotMode {
     for (int chunkX = centerChunkX - 2; chunkX <= centerChunkX + 1; chunkX++) {
       for (int chunkZ = centerChunkZ - 2; chunkZ <= centerChunkZ + 1; chunkZ++) {
         level.getChunk(chunkX, chunkZ);
-        int minY = shot.kind == Kind.ORE ? Math.max(8, resource.minY) : level.getSeaLevel() - 4;
-        int maxY = shot.kind == Kind.ORE ? Math.min(40, resource.maxY) : level.getSeaLevel() + 70;
+        int minY =
+            shot.kind == Kind.ORE ? Math.max(shot.scanMin, resource.minY) : level.getSeaLevel() - 4;
+        int maxY =
+            shot.kind == Kind.ORE
+                ? Math.min(shot.scanMax, resource.maxY)
+                : level.getSeaLevel() + 70;
         for (int x = chunkX * 16; x < chunkX * 16 + 16; x++) {
           for (int z = chunkZ * 16; z < chunkZ * 16 + 16; z++) {
             for (int y = minY; y <= maxY; y++) {
@@ -340,6 +397,39 @@ public final class ScreenshotMode {
         region[0],
         region[1],
         bestCount);
+    return true;
+  }
+
+  /**
+   * Stands the player just inside the region's west edge, looking along it, on level open ground so
+   * the dust the compass draws reads as a line. False when the ground there is rough or wet.
+   */
+  private static boolean frameBorder(
+      MinecraftServer server, ServerLevel level, RegionalConfig config, int[] region, Shot shot) {
+    int size = config.regionChunks * 16;
+    int edgeX = region[0] * size;
+    int middleZ = region[1] * size + size / 2;
+    int lowest = Integer.MAX_VALUE;
+    int highest = Integer.MIN_VALUE;
+    for (int dz = -16; dz <= 16; dz += 8) {
+      for (int dx = 0; dx <= 8; dx += 4) {
+        level.getChunk(Math.floorDiv(edgeX + dx, 16), Math.floorDiv(middleZ + dz, 16));
+        int y =
+            level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, edgeX + dx, middleZ + dz);
+        if (!level.getFluidState(new BlockPos(edgeX + dx, y - 1, middleZ + dz)).isEmpty()) {
+          return false;
+        }
+        lowest = Math.min(lowest, y);
+        highest = Math.max(highest, y);
+      }
+    }
+    if (highest - lowest > 3) {
+      return false;
+    }
+    Vec3 eye = new Vec3(edgeX + 5.0, highest + 4.0, middleZ - 14.0);
+    Vec3 target = new Vec3(edgeX + 1.0, lowest + 1.0, middleZ + 20.0);
+    runCommand(server, level, look(eye, target));
+    RegionalResources.LOGGER.info("{} framed at region {}, {}", shot.name, region[0], region[1]);
     return true;
   }
 
@@ -433,10 +523,10 @@ public final class ScreenshotMode {
                 startX,
                 startZ,
                 index,
-                RegionalResources.weightedResources(config),
+                RegionalResources.weightedResources(config, ResourceConfig.OVERWORLD),
                 config.emptyWeight,
                 8);
-        if (assigned(config, level.getSeed(), startX, startZ) != index
+        if (assigned(config, level.getSeed(), ResourceConfig.OVERWORLD, startX, startZ) != index
             && nearest != null
             && nearest.regionX() == region[0]
             && nearest.regionZ() == region[1]) {

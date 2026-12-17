@@ -172,6 +172,33 @@ class RegionMathTest {
     assertNull(RegionMath.findNearest(5L, 5L, 0, 0, 0, List.of(), 0.0, 4));
   }
 
+  @Test
+  void bearingNamesTheCompassPoint() {
+    assertEquals("north", RegionMath.bearing(0, -100));
+    assertEquals("north_east", RegionMath.bearing(100, -100));
+    assertEquals("east", RegionMath.bearing(100, 0));
+    assertEquals("south_east", RegionMath.bearing(100, 100));
+    assertEquals("south", RegionMath.bearing(0, 100));
+    assertEquals("south_west", RegionMath.bearing(-100, 100));
+    assertEquals("west", RegionMath.bearing(-100, 0));
+    assertEquals("north_west", RegionMath.bearing(-100, -100));
+    assertEquals("here", RegionMath.bearing(0, 0));
+  }
+
+  @Test
+  void bearingRoundsToTheNearestPoint() {
+    assertEquals("north", RegionMath.bearing(20, -100));
+    assertEquals("north_east", RegionMath.bearing(50, -100));
+    assertEquals("east", RegionMath.bearing(100, -20));
+  }
+
+  @Test
+  void regionCentreIsHalfARegionFromItsEdge() {
+    assertEquals(64, RegionMath.regionCentre(0, 8));
+    assertEquals(192, RegionMath.regionCentre(1, 8));
+    assertEquals(-64, RegionMath.regionCentre(-1, 8));
+  }
+
   private static long distanceSquared(int x1, int z1, int x2, int z2) {
     long dx = x2 - x1;
     long dz = z2 - z1;

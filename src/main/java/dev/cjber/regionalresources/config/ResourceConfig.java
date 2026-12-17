@@ -5,8 +5,15 @@ import java.util.List;
 
 /** One configured resource that can claim a chunk region. */
 public final class ResourceConfig {
+  public static final String OVERWORLD = "minecraft:overworld";
+  public static final String NETHER = "minecraft:the_nether";
+
   public String id = "";
   public String type = "ore";
+
+  /** Dimension the resource generates in: minecraft:overworld or minecraft:the_nether. */
+  public String dimension = OVERWORLD;
+
   public String block = "";
   public String deepslateBlock = "";
   public double weight = 1.0;
