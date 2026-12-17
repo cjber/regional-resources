@@ -105,8 +105,8 @@ jobs:
                       status = json.load(response)["data"]["status"]
               except (urllib.error.URLError, ValueError, KeyError) as error:
                   fail(f"Could not read CurseForge project {project} from the Core API: {error}")
-              if status != 4:
-                  fail(f"The Core API lists no files for CurseForge project {project}, but the project is not approved yet (status {status}), and the API hides the files of an unapproved project. Once the last upload is known to be over 2 h old, run this workflow on the tag with rollback=true.")
+              if status not in (1, 4):
+                  fail(f"The Core API lists no files for CurseForge project {project}, but the project has status {status}, neither new (1) nor approved (4), and the API hides the files of an unapproved project. Once the last upload is known to be over 2 h old, run this workflow on the tag with rollback=true.")
               print(f"CurseForge project {project} has no files yet.")
               sys.exit(0)
           age = datetime.now(timezone.utc) - newest
