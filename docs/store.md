@@ -1,42 +1,33 @@
-Regional Resources locks ores and wild crops to seeded chunks called regions. Each region is known for one resource, so a vein of iron is worth remembering and a trip to a diamond region is worth planning.
+Regional Resources groups the world into square regions of chunks and locks each configured ore or wild crop to the regions that roll it. A region might hold only iron, only diamonds or only pumpkins, so a good deposit is worth remembering and a trip to the right region is worth planning. The Nether works the same way for quartz, nether gold and ancient debris.
 
-## What it does
+## Finding regions
 
-Regions. Chunks are grouped into square regions of 8 by 8 chunks by default. A seeded weighted roll gives each region one resource or leaves it empty. The same world seed always gives the same map, so you can learn where resources are.
+Craft a prospector's compass from a compass and four copper ingots. Sneak and use it to pick a resource, use it to read the direction and distance to the nearest region of that resource, and hold it to see the edges of the region you are standing in as amber dust.
 
-Ores. Each ore spawns as veins only inside regions locked to it, with deepslate variants where it replaces deepslate. Defaults cover iron, copper, coal, gold, diamond, redstone, lapis and emerald. Vanilla ore features listed in the config are removed so they do not ignore the regions.
+Without the item, `/regional_resources info` shows the region for your chunk and its resource, and `/regional_resources find <resource> [radius]` points to the nearest region locked to a resource.
 
-Wild crops. Pumpkin, melon and sweet berry patches grow on grass or dirt only inside regions locked to them. The vanilla patches are removed.
+## What spawns
 
-Find and inspect. `/regional_resources info` shows the region for your chunk and its resource, and tells you when a resource is restricted to other biomes. `/regional_resources find <resource> [radius]` points to the nearest region locked to a configured resource, with tab completion for resource ids. Operators can run `/regional_resources reload` after editing the config; new chunks use the new settings and existing chunks keep what they generated.
+Chunks are grouped into regions of 8 by 8 chunks by default. A seeded weighted roll gives each region one resource or leaves it empty, and the same world seed always gives the same map.
+
+- Ores spawn as veins in regions locked to them, with deepslate variants. Defaults cover iron, copper, coal, gold, diamond, redstone, lapis and emerald, plus nether quartz, nether gold and ancient debris in the Nether.
+- Wild pumpkins, melons and sweet berries grow on grass or dirt in regions locked to them.
+- Vanilla features listed in a resource's `replace` list are removed so those ores and crops only spawn through their regions.
 
 ## Configure
 
-The mod writes `config/regional-resources.json` on first start and works without editing it. Restart after editing it. On a server, `/regional_resources reload` reloads placement settings for newly generated chunks, but changes to `replace` lists need a restart.
+`config/regional-resources.json` is written on first start and the mod works without editing it. It sets the region size, a salt that changes the map, the weight of empty regions, the largest search radius for servers, and each resource's block, dimension, weight, height range, vein size, veins per chunk, replaced vanilla features and biome filter. Any registered block can be a resource, so modded ores can be added. `/regional_resources reload` applies placement changes to newly generated chunks.
 
-- `regionChunks`: side length of a region in chunks.
-- `salt`: changes the seeded region map without changing the world seed.
-- `emptyWeight`: weight of regions with no resource; 0 means every region gets a resource.
-- `resources`: each entry has:
-  - `id`: unique name, used for the region seed and slash commands.
-  - `type`: `ore` or `crop`.
-  - `block`: block id to place, such as `minecraft:iron_ore` or `minecraft:pumpkin`.
-  - `deepslateBlock`: optional block used when an ore replaces deepslate.
-  - `weight`: relative chance the region picks this resource.
-  - `minY`, `maxY`: ore height range.
-  - `clusterSize`: blocks in one vein or crop patch.
-  - `clustersPerChunk`: veins or patches per chunk in a locked region.
-  - `replace`: vanilla placed feature ids to remove from Overworld biomes, such as `minecraft:ore_iron_small`. Leave empty to keep vanilla generation for that block.
-  - `biomes`: optional list of biome ids or `#tags`; empty means all Overworld biomes.
+## Requirements
 
-Requires Minecraft 1.21.1, Fabric Loader and Fabric API. Works in singleplayer and on servers; world generation and config run on the server. The mod adds no blocks or items, so removing it leaves existing worlds loadable.
+Minecraft 1.21.1, Fabric Loader and Fabric API. Install the mod on the server and on every client, because the compass is an item.
 
-## Screenshots
+## Gallery
 
-![An iron cluster exposed in a cut-away cavern, the deposit a region locks to one resource](screenshots/iron-cluster.png)
-
-![The find command in chat naming the nearest pumpkin region, with the pumpkin patch in view](screenshots/find-pumpkin.png)
-
-![A wild sweet berry patch growing in its locked region in a taiga](screenshots/sweet-berry-patch.png)
-
-![The info command in chat reporting a melon region, with the melon patch in view](screenshots/region-info.png)
+- `docs/screenshots/iron-cluster.png`, Iron region: An iron cluster exposed in a cut-away cavern. Every other region nearby has no iron.
+- `docs/screenshots/region-border.png`, Region border: The edge of the current region drawn as dust while the compass is held.
+- `docs/screenshots/compass-reading.png`, Prospector's compass: A compass tuned to diamond reports the nearest diamond region, its direction and its distance.
+- `docs/screenshots/find-pumpkin.png`, Find command: The find command naming the nearest pumpkin region, with a pumpkin patch in view.
+- `docs/screenshots/region-info.png`, Info command: The info command reporting a melon region.
+- `docs/screenshots/nether-quartz.png`, Nether quartz region: Nether quartz ore exposed in a cut-away cave in the Nether.
+- `docs/screenshots/sweet-berry-patch.png`, Sweet berries: A wild sweet berry patch in its locked region in a taiga.

@@ -1,6 +1,68 @@
 {
   "name": "Regional Resources",
-  "summary": "Locks ores and wild crops to seeded chunk regions, so each region is known for one resource and larger clusters of it.",
-  "categories": ["World Generation", "Game Mechanics"],
-  "game_versions": ["1.21.1"]
+  "slug": "regional-resources",
+  "summary": "Locks ores and wild crops to seeded regions, with a prospector's compass and find commands.",
+  "categories": [
+    "worldgen"
+  ],
+  "additional_categories": [
+    "game-mechanics",
+    "utility"
+  ],
+  "loaders": [
+    "fabric"
+  ],
+  "game_versions": [
+    "1.21.1"
+  ],
+  "client_side": "required",
+  "server_side": "required",
+  "license_id": "MIT",
+  "source_url": "https://github.com/cjber/regional-resources",
+  "issues_url": "https://github.com/cjber/regional-resources/issues",
+  "icon": "media/icon-400.png",
+  "gallery": [
+    {
+      "file": "docs/screenshots/iron-cluster.png",
+      "title": "Iron region",
+      "description": "An iron cluster exposed in a cut-away cavern. Every other region nearby has no iron.",
+      "featured": true
+    },
+    {
+      "file": "docs/screenshots/region-border.png",
+      "title": "Region border",
+      "description": "The edge of the current region drawn as dust while the compass is held.",
+      "featured": false
+    },
+    {
+      "file": "docs/screenshots/compass-reading.png",
+      "title": "Prospector's compass",
+      "description": "A compass tuned to diamond reports the nearest diamond region, its direction and its distance.",
+      "featured": false
+    },
+    {
+      "file": "docs/screenshots/find-pumpkin.png",
+      "title": "Find command",
+      "description": "The find command naming the nearest pumpkin region, with a pumpkin patch in view.",
+      "featured": false
+    },
+    {
+      "file": "docs/screenshots/region-info.png",
+      "title": "Info command",
+      "description": "The info command reporting a melon region.",
+      "featured": false
+    },
+    {
+      "file": "docs/screenshots/nether-quartz.png",
+      "title": "Nether quartz region",
+      "description": "Nether quartz ore exposed in a cut-away cave in the Nether.",
+      "featured": false
+    },
+    {
+      "file": "docs/screenshots/sweet-berry-patch.png",
+      "title": "Sweet berries",
+      "description": "A wild sweet berry patch in its locked region in a taiga.",
+      "featured": false
+    }
+  ]
 }

@@ -4,6 +4,17 @@ All notable changes to this project are documented here, in [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- Prospector's compass, crafted from a compass and four copper ingots: sneak and use it to pick a resource, use it to read the direction and distance to the nearest region of that resource, and hold it to see the edges of the current region as dust. Clients now need the mod too.
+- Nether regions: nether quartz, nether gold and ancient debris are default resources locked to Nether regions. Resources have a `dimension` setting, and adding Nether resources does not change the Overworld region map. Existing config files keep their resources and need the Nether entries copied from a fresh default file.
+- `maxFindRadius` in the config caps the search radius of `/regional_resources find` and the compass, so servers can keep searches cheap.
+- `/regional_resources find` says when a resource does not generate in the current dimension.
+
+### Changed
+
+- The icon is the compass sprite drawn at its native resolution on a flat background.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
