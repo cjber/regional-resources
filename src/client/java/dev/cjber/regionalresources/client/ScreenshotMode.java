@@ -67,8 +67,8 @@ public final class ScreenshotMode {
 
   private static final List<Shot> SHOTS =
       List.of(
-          new Shot("iron-cluster", Kind.ORE, "iron", 3.4, 0.5, 0.0),
-          new Shot("iron-cluster-alt", Kind.ORE, "iron", 3.4, 0.5, 30.0),
+          new Shot("iron-cluster", Kind.ORE, "iron", 3.6, 0.5, 0.0),
+          new Shot("iron-cluster-alt", Kind.ORE, "iron", 3.6, 0.5, 30.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
           new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
@@ -346,7 +346,7 @@ public final class ScreenshotMode {
       if (candidate != null && (best == null || candidate.score() > best.score())) {
         best = candidate;
       }
-      if (best != null && best.count() >= 14 && best.gap() >= 5 && best.gap() <= 7) {
+      if (best != null && best.count() >= 14 && best.gap() >= 7 && best.gap() <= 9) {
         break;
       }
     }
@@ -412,10 +412,10 @@ public final class ScreenshotMode {
       BlockPos center = new BlockPos((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
       int surfaceY = groundY(level, center.getX(), center.getZ());
       int gap = surfaceY - center.getY();
-      if (gap < 4 || gap > 9 || !dryGround(level, center.getX(), surfaceY, center.getZ())) {
+      if (gap < 6 || gap > 14 || !dryGround(level, center.getX(), surfaceY, center.getZ())) {
         continue;
       }
-      double score = count * 4.0 - Math.abs(gap - 6) * 3.0;
+      double score = count * 4.0 - Math.abs(gap - 8) * 3.0;
       if (level
           .getBlockState(new BlockPos(center.getX(), surfaceY, center.getZ()))
           .is(Blocks.GRASS_BLOCK)) {
@@ -563,13 +563,13 @@ public final class ScreenshotMode {
         cluster.size(),
         rayDepth.size(),
         faceDepth);
-    for (int x = cx - 17; x <= cx + 17; x++) {
-      for (int z = cz - 17; z <= cz + 17; z++) {
+    for (int x = cx - 20; x <= cx + 20; x++) {
+      for (int z = cz - 20; z <= cz + 20; z++) {
         int dx = x - cx;
         int dz = z - cz;
         int depth = dx * stepX + dz * stepZ;
         int lateral = dx * ux + dz * uz;
-        if (depth < -4 || depth > 14) {
+        if (depth < -12 || depth > 15) {
           continue;
         }
         int absLateral = Math.abs(lateral);
@@ -611,7 +611,8 @@ public final class ScreenshotMode {
           if (oreDepth != null) {
             wallDepth = oreDepth;
           } else {
-            wallDepth = -1 + Math.max(0, jag(lateral, y, 73));
+            int recede = (Math.max(0, absLateral - 4) * 2) / 3;
+            wallDepth = -1 + Math.max(0, jag(lateral, y, 73)) - recede;
             for (int[] piece : oreRays) {
               int dist = Math.max(Math.abs(piece[0] - lateral), Math.abs(piece[1] - y));
               if (dist <= 3) {
