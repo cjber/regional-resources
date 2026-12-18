@@ -6,9 +6,11 @@ import dev.cjber.regionalresources.config.ResourceConfig;
 import dev.cjber.regionalresources.world.RegionMath;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -360,15 +362,15 @@ public final class ScreenshotMode {
       Block deepslateBlock) {
     int centerChunkX = region[0] * config.regionChunks + config.regionChunks / 2;
     int centerChunkZ = region[1] * config.regionChunks + config.regionChunks / 2;
-    int minY = Math.max(resource.minY, 30);
-    int maxY = Math.min(resource.maxY, 85);
+    int scanMinY = Math.max(resource.minY, 30);
+    int scanMaxY = Math.min(resource.maxY, 85);
     List<BlockPos> ores = new ArrayList<>();
     for (int chunkX = centerChunkX - 2; chunkX <= centerChunkX + 1; chunkX++) {
       for (int chunkZ = centerChunkZ - 2; chunkZ <= centerChunkZ + 1; chunkZ++) {
         level.getChunk(chunkX, chunkZ);
         for (int x = chunkX * 16; x < chunkX * 16 + 16; x++) {
           for (int z = chunkZ * 16; z < chunkZ * 16 + 16; z++) {
-            for (int y = minY; y <= maxY; y++) {
+            for (int y = scanMinY; y <= scanMaxY; y++) {
               Block current = level.getBlockState(new BlockPos(x, y, z)).getBlock();
               if (current == block || current == deepslateBlock) {
                 ores.add(new BlockPos(x, y, z));
@@ -416,7 +418,33 @@ public final class ScreenshotMode {
       }
       best = new LeadCluster(pos, count, gap, score);
     }
-    return best;
+    if (best == null) {
+      return null;
+    }
+    BlockPos anchor = best.center();
+    int minX = anchor.getX();
+    int maxX = anchor.getX();
+    int minY = anchor.getY();
+    int maxY = anchor.getY();
+    int minZ = anchor.getZ();
+    int maxZ = anchor.getZ();
+    for (BlockPos other : ores) {
+      if (Math.abs(other.getX() - anchor.getX()) <= 3
+          && Math.abs(other.getY() - anchor.getY()) <= 3
+          && Math.abs(other.getZ() - anchor.getZ()) <= 3) {
+        minX = Math.min(minX, other.getX());
+        maxX = Math.max(maxX, other.getX());
+        minY = Math.min(minY, other.getY());
+        maxY = Math.max(maxY, other.getY());
+        minZ = Math.min(minZ, other.getZ());
+        maxZ = Math.max(maxZ, other.getZ());
+      }
+    }
+    BlockPos center = new BlockPos((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+    int centerSurface =
+        level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ())
+            - 1;
+    return new LeadCluster(center, best.count(), centerSurface - center.getY(), best.score());
   }
 
   private static boolean dryGround(ServerLevel level, int x, int y, int z) {
@@ -489,9 +517,8 @@ public final class ScreenshotMode {
   }
 
   /**
-   * Cuts an open ravine into the hillside around the real ore cluster. The cliff plane passes
-   * through the deposit so the vein stands out from the rock face, with stone kept behind every
-   * protruding ore block so nothing floats.
+   * Cuts an open ravine into the hillside around the real ore cluster. Every ray toward the viewer
+   * exposes its frontmost ore block flush in the rock face, and the face bulges around the vein.
    */
   private static int carveLeadScene(
       ServerLevel level, BlockPos center, int stepX, int stepZ, Block ore, Block deepslateOre) {
@@ -506,16 +533,20 @@ public final class ScreenshotMode {
     int ux = -stepZ;
     int uz = stepX;
     List<BlockPos> cluster = new ArrayList<>();
-    Set<Long> clusterBlocks = new HashSet<>();
+    Map<Long, Integer> rayDepth = new HashMap<>();
+    List<int[]> oreRays = new ArrayList<>();
     int faceDepth = Integer.MIN_VALUE;
-    for (int dx = -4; dx <= 4; dx++) {
-      for (int dz = -4; dz <= 4; dz++) {
+    for (int dx = -5; dx <= 5; dx++) {
+      for (int dz = -5; dz <= 5; dz++) {
         for (int dy = -4; dy <= 4; dy++) {
           BlockPos pos = new BlockPos(cx + dx, cy + dy, cz + dz);
           if (isOre(level, pos, ore, deepslateOre)) {
             cluster.add(pos);
-            clusterBlocks.add(pos.asLong());
-            faceDepth = Math.max(faceDepth, dx * stepX + dz * stepZ);
+            int lateral = dx * ux + dz * uz;
+            int depth = dx * stepX + dz * stepZ;
+            rayDepth.merge(rayKey(lateral, pos.getY()), depth, Math::max);
+            oreRays.add(new int[] {lateral, pos.getY(), depth});
+            faceDepth = Math.max(faceDepth, depth);
           }
         }
       }
@@ -523,13 +554,18 @@ public final class ScreenshotMode {
     if (cluster.isEmpty()) {
       return 0;
     }
-    for (int x = cx - 16; x <= cx + 16; x++) {
-      for (int z = cz - 16; z <= cz + 16; z++) {
+    RegionalResources.LOGGER.info(
+        "Carving {} ore blocks over {} rays, face depth {}",
+        cluster.size(),
+        rayDepth.size(),
+        faceDepth);
+    for (int x = cx - 17; x <= cx + 17; x++) {
+      for (int z = cz - 17; z <= cz + 17; z++) {
         int dx = x - cx;
         int dz = z - cz;
         int depth = dx * stepX + dz * stepZ;
         int lateral = dx * ux + dz * uz;
-        if (depth < -4 || depth > 13) {
+        if (depth < -4 || depth > 14) {
           continue;
         }
         int absLateral = Math.abs(lateral);
@@ -562,19 +598,18 @@ public final class ScreenshotMode {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             continue;
           }
-          int wallDepth = -1 + Math.max(0, jag(lateral, y, 73));
-          for (BlockPos piece : cluster) {
-            int dist =
-                Math.max(
-                    Math.max(Math.abs(piece.getX() - x), Math.abs(piece.getY() - y)),
-                    Math.abs(piece.getZ() - z));
-            if (dist <= 3) {
-              int pieceDepth = (piece.getX() - cx) * stepX + (piece.getZ() - cz) * stepZ;
-              wallDepth = Math.max(wallDepth, pieceDepth - dist);
+          Integer oreDepth = rayDepth.get(rayKey(lateral, y));
+          int wallDepth;
+          if (oreDepth != null) {
+            wallDepth = oreDepth;
+          } else {
+            wallDepth = -1 + Math.max(0, jag(lateral, y, 73));
+            for (int[] piece : oreRays) {
+              int dist = Math.max(Math.abs(piece[0] - lateral), Math.abs(piece[1] - y));
+              if (dist <= 3) {
+                wallDepth = Math.max(wallDepth, piece[2] - dist);
+              }
             }
-          }
-          if (clusterBlocks.contains(pos.asLong())) {
-            wallDepth = depth;
           }
           if (depth <= wallDepth) {
             continue;
@@ -588,6 +623,10 @@ public final class ScreenshotMode {
       }
     }
     return faceDepth;
+  }
+
+  private static long rayKey(int lateral, int y) {
+    return ((long) lateral << 32) | (y & 0xffffffffL);
   }
 
   private static boolean isOre(ServerLevel level, BlockPos pos, Block ore, Block deepslateOre) {
