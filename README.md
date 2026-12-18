@@ -7,7 +7,7 @@ A Fabric mod for Minecraft 26.1.2 that locks ores and wild crops to seeded regio
 [![CI](https://github.com/cjber/regional-resources/actions/workflows/ci.yml/badge.svg)](https://github.com/cjber/regional-resources/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/cjber/regional-resources)](https://github.com/cjber/regional-resources/releases)
 
-![An iron cluster exposed in a cut-away cavern, the deposit a region locks to one resource](docs/screenshots/iron-cluster.png)
+![A large iron ore cluster exposed in a sunlit cliff face above a grassy rock shelf](docs/screenshots/iron-cluster.png)
 
 ![The find command in chat naming the nearest pumpkin region, with the pumpkin patch in view](docs/screenshots/find-pumpkin.png)
 

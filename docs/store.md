@@ -34,7 +34,7 @@ Requires Minecraft 26.1.2, Java 25, Fabric Loader and Fabric API. Works in singl
 
 ## Screenshots
 
-![An iron cluster exposed in a cut-away cavern, the deposit a region locks to one resource](screenshots/iron-cluster.png)
+![A large iron ore cluster exposed in a sunlit cliff face above a grassy rock shelf](screenshots/iron-cluster.png)
 
 ![The find command in chat naming the nearest pumpkin region, with the pumpkin patch in view](screenshots/find-pumpkin.png)
 

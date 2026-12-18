@@ -67,8 +67,7 @@ public final class ScreenshotMode {
 
   private static final List<Shot> SHOTS =
       List.of(
-          new Shot("iron-cluster", Kind.ORE, "iron", 3.7, 1.1, 0.0),
-          new Shot("iron-cluster-alt", Kind.ORE, "iron", 3.7, 1.1, 32.0),
+          new Shot("iron-cluster", Kind.ORE, "iron", 4.2, 1.1, 0.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
           new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
@@ -323,10 +322,25 @@ public final class ScreenshotMode {
     double away = scene.faceDepth() + shot.distance;
     Vec3 eye =
         new Vec3(target.x + vx * away, scene.center().getY() + shot.height, target.z + vz * away);
-    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 11000 : 1000));
+    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 1000 : 11000));
+    clearCameraSpace(level, eye);
     runCommand(server, level, look(eye, target));
     RegionalResources.LOGGER.info("{} framed at {} from {}", shot.name, scene.center(), eye);
     return true;
+  }
+
+  private static void clearCameraSpace(ServerLevel level, Vec3 eye) {
+    BlockPos feet = BlockPos.containing(eye.x, eye.y - EYE_HEIGHT, eye.z);
+    for (int dx = -1; dx <= 1; dx++) {
+      for (int dy = -1; dy <= 2; dy++) {
+        for (int dz = -1; dz <= 1; dz++) {
+          BlockPos pos = feet.offset(dx, dy, dz);
+          if (!level.getBlockState(pos).isAir()) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+          }
+        }
+      }
+    }
   }
 
   private static LeadCluster findLeadCluster(
