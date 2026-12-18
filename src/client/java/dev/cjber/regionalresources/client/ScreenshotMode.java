@@ -67,8 +67,8 @@ public final class ScreenshotMode {
 
   private static final List<Shot> SHOTS =
       List.of(
-          new Shot("iron-cluster", Kind.ORE, "iron", 3.8, 1.2, 0.0),
-          new Shot("iron-cluster-alt", Kind.ORE, "iron", 3.8, 1.2, 28.0),
+          new Shot("iron-cluster", Kind.ORE, "iron", 3.4, 0.5, 0.0),
+          new Shot("iron-cluster-alt", Kind.ORE, "iron", 3.4, 0.5, 30.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
           new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
@@ -318,11 +318,11 @@ public final class ScreenshotMode {
     double sin = Math.sin(radians);
     double vx = scene.stepX() * cos - scene.stepZ() * sin;
     double vz = scene.stepX() * sin + scene.stepZ() * cos;
-    Vec3 target = Vec3.atCenterOf(scene.center()).add(0.0, 0.7, 0.0);
+    Vec3 target = Vec3.atCenterOf(scene.center()).add(0.0, 0.0, 0.0);
     double away = scene.faceDepth() + shot.distance;
     Vec3 eye =
         new Vec3(target.x + vx * away, scene.center().getY() + shot.height, target.z + vz * away);
-    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 11700 : 300));
+    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 11900 : 100));
     runCommand(server, level, look(eye, target));
     RegionalResources.LOGGER.info("{} framed at {} from {}", shot.name, scene.center(), eye);
     return true;
@@ -346,7 +346,7 @@ public final class ScreenshotMode {
       if (candidate != null && (best == null || candidate.score() > best.score())) {
         best = candidate;
       }
-      if (best != null && best.count() >= 14 && best.gap() >= 4 && best.gap() <= 6) {
+      if (best != null && best.count() >= 14 && best.gap() >= 5 && best.gap() <= 7) {
         break;
       }
     }
@@ -414,10 +414,10 @@ public final class ScreenshotMode {
           level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ())
               - 1;
       int gap = surfaceY - center.getY();
-      if (gap < 3 || gap > 8 || !dryGround(level, center.getX(), surfaceY, center.getZ())) {
+      if (gap < 4 || gap > 9 || !dryGround(level, center.getX(), surfaceY, center.getZ())) {
         continue;
       }
-      double score = count * 4.0 - Math.abs(gap - 5) * 3.0;
+      double score = count * 4.0 - Math.abs(gap - 6) * 3.0;
       if (level
           .getBlockState(new BlockPos(center.getX(), surfaceY, center.getZ()))
           .is(Blocks.GRASS_BLOCK)) {
@@ -563,7 +563,7 @@ public final class ScreenshotMode {
         }
         int floorY =
             cy
-                - 2
+                - 3
                 - (int) Math.floor(Math.max(0, depth - 2) * 0.3)
                 + Math.max(0, absLateral - 5)
                 + (jag(x, 31, z) > 0 ? 1 : 0);
