@@ -36,7 +36,7 @@ Requires Minecraft 26.1.2, Java 25, Fabric Loader and Fabric API. Works in singl
 
 ![Pumpkins across a grassy hillside in a locked pumpkin region, with a river, trees and sky behind](screenshots/pumpkin-region.png)
 
-![A large iron ore cluster exposed in a cliff face](screenshots/iron-cluster.png)
+![An iron ore cluster exposed in a cliff face](screenshots/iron-cluster.png)
 
 ![The find command in chat naming the nearest pumpkin region, with the pumpkin patch in view](screenshots/find-pumpkin.png)
 

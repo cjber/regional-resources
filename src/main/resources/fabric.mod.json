@@ -4,9 +4,7 @@
   "version": "${version}",
   "name": "Regional Resources",
   "description": "Locks configured ores and wild crops to seeded chunk regions, so each region is known for one resource and larger clusters of it.",
-  "authors": [
-    "cjber"
-  ],
+  "authors": ["cjber"],
   "contact": {
     "homepage": "https://peon.gg/requests/129",
     "sources": "https://github.com/cjber/regional-resources",
@@ -16,12 +14,8 @@
   "icon": "assets/regionalresources/icon.png",
   "environment": "*",
   "entrypoints": {
-    "main": [
-      "dev.cjber.regionalresources.RegionalResources"
-    ],
-    "client": [
-      "dev.cjber.regionalresources.client.RegionalResourcesClient"
-    ]
+    "main": ["dev.cjber.regionalresources.RegionalResources"],
+    "client": ["dev.cjber.regionalresources.client.RegionalResourcesClient"]
   },
   "depends": {
     "fabricloader": ">=0.20.1",

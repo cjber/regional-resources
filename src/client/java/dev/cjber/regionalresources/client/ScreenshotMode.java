@@ -52,7 +52,7 @@ public final class ScreenshotMode {
   private static final int MAX_CANDIDATES = 40;
 
   private enum Kind {
-    /** Cut a cavity around an ore cluster and look into it. */
+    /** Frame a shallow ore cluster exposed in a natural cliff cut. */
     ORE,
     /** Look at a wild crop patch with the HUD hidden. */
     CROP,
@@ -780,9 +780,6 @@ public final class ScreenshotMode {
       return false;
     }
     Vec3 target = Vec3.atCenterOf(best);
-    if (shot.kind == Kind.FIND) {
-      cropTarget = best;
-    }
     if (shot.kind == Kind.INFO) {
       chatCommand = "regional_resources info";
       chatPosition = Vec3.atCenterOf(best);
@@ -791,8 +788,11 @@ public final class ScreenshotMode {
     if (eye == null) {
       return false;
     }
-    if (shot.kind == Kind.FIND && !prepareFind(config, level, resource, region)) {
-      return false;
+    if (shot.kind == Kind.FIND) {
+      if (!prepareFind(config, level, resource, region)) {
+        return false;
+      }
+      cropTarget = best;
     }
     runCommand(server, level, look(eye, target));
     RegionalResources.LOGGER.info(

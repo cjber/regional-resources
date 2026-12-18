@@ -12,14 +12,6 @@ public final class RegionMath {
 
   public record FoundRegion(int regionX, int regionZ, int resourceIndex) {}
 
-  /**
-   * Height at which an ore checks its biome filter: the top of its column for the surface rule, or
-   * the ore block's own height for the 3D cave biome.
-   */
-  public static int biomeSampleY(int surfaceY, int blockY, boolean surfaceBiome) {
-    return surfaceBiome ? surfaceY : blockY;
-  }
-
   public static RegionKey regionOf(int chunkX, int chunkZ, int regionChunks) {
     int size = Math.max(1, regionChunks);
     return new RegionKey(Math.floorDiv(chunkX, size), Math.floorDiv(chunkZ, size));

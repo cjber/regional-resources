@@ -16,6 +16,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
@@ -72,17 +73,10 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
     if ((kind == Kind.ORE && !resource.isOre()) || (kind == Kind.CROP && !resource.isCrop())) {
       return false;
     }
-    if (kind == Kind.CROP) {
-      int sampleX = chunk.getMinBlockX() + 8;
-      int sampleZ = chunk.getMinBlockZ() + 8;
-      BlockPos biomeSample =
-          new BlockPos(
-              sampleX,
-              level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, sampleX, sampleZ),
-              sampleZ);
-      if (!biomeAllowed(level.getBiome(biomeSample), resource.biomes)) {
-        return false;
-      }
+    if (kind == Kind.CROP
+        && !biomeAllowsAt(
+            level, new BlockPos(chunk.getMinBlockX(), 0, chunk.getMinBlockZ()), resource)) {
+      return false;
     }
     BlockState state = resolveState(resource.block, false);
     if (state == null) {
@@ -161,7 +155,7 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
         } else if (current.is(BlockTags.STONE_ORE_REPLACEABLES)) {
           target = state;
         }
-        if (target == null || !oreBiomeAllowed(level, pos, resource)) {
+        if (target == null || !biomeAllowsAt(level, pos, resource)) {
           continue;
         }
         setBlock(level, pos, target);
@@ -244,18 +238,22 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
     return placedAny;
   }
 
-  private static boolean oreBiomeAllowed(
-      WorldGenLevel level, BlockPos pos, ResourceConfig resource) {
+  /**
+   * Whether the resource's biome filter lets it generate at pos. A crop checks the surface biome at
+   * the centre of pos's chunk, since a crop region's chunk is placed or skipped whole; an ore
+   * checks the top of pos's column, or with {@code surfaceBiome} off the 3D biome at pos itself.
+   */
+  public static boolean biomeAllowsAt(LevelReader level, BlockPos pos, ResourceConfig resource) {
     if (resource.biomes == null || resource.biomes.isEmpty()) {
       return true;
     }
-    int surfaceY =
-        resource.surfaceBiome
-            ? level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, pos.getX(), pos.getZ())
-            : pos.getY();
-    int sampleY = RegionMath.biomeSampleY(surfaceY, pos.getY(), resource.surfaceBiome);
-    return biomeAllowed(
-        level.getBiome(new BlockPos(pos.getX(), sampleY, pos.getZ())), resource.biomes);
+    int x = resource.isCrop() ? (pos.getX() & ~15) + 8 : pos.getX();
+    int z = resource.isCrop() ? (pos.getZ() & ~15) + 8 : pos.getZ();
+    int y =
+        resource.isOre() && !resource.surfaceBiome
+            ? pos.getY()
+            : level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z);
+    return biomeAllowed(level.getBiome(new BlockPos(x, y, z)), resource.biomes);
   }
 
   private static BlockState withMaxAge(BlockState state) {

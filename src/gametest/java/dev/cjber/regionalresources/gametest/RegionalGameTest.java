@@ -365,6 +365,75 @@ public final class RegionalGameTest {
             + ", blocks="
             + caveGoldCount
             + ")");
+
+    checkSplitSurfaceBiome(level, base + 850);
+  }
+
+  /** An ore with a surface biome filter places only in the columns whose surface biome matches. */
+  private static void checkSplitSurfaceBiome(ServerLevel level, int base) {
+    RegionalConfig config = new RegionalConfig();
+    config.regionChunks = 1;
+    config.salt = 73L;
+    config.emptyWeight = 0.0;
+    ResourceConfig gold = ore("gold", "minecraft:gold_block", 64);
+    gold.clustersPerChunk = 16;
+    gold.biomes = List.of("minecraft:plains");
+    config.resources = List.of(gold);
+    config.normalize();
+    RegionalResources.replaceConfig(config);
+    ChunkPos chunk = new ChunkPos(base, base);
+    level.getChunk(chunk.x(), chunk.z());
+    flattenGrass(level, chunk, 60);
+    setSplitBiomes(level, chunk, Biomes.PLAINS, Biomes.FOREST);
+    require(
+        level
+            .getBiome(new BlockPos(chunk.getMinBlockX() + 8, 60, chunk.getMinBlockZ() + 8))
+            .is(Biomes.FOREST),
+        "split chunk centre is forest, so a chunk-centre check would place nothing");
+    fillStone(level, chunk);
+    placeFeature(level, RegionalResources.REGIONAL_ORE_KEY, chunk);
+    for (int x = 0; x < 16; x++) {
+      for (int z = 0; z < 16; z++) {
+        int blockX = chunk.getMinBlockX() + x;
+        int blockZ = chunk.getMinBlockZ() + z;
+        for (int y = -63; y <= -61; y++) {
+          if (level.getBlockState(new BlockPos(blockX, y, blockZ)).is(Blocks.GOLD_BLOCK)) {
+            BlockPos surface = new BlockPos(blockX, 60, blockZ);
+            require(
+                level.getBiome(surface).is(Biomes.PLAINS),
+                "plains-only ore placed under " + level.getBiome(surface) + " at " + surface);
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Every height of the chunk and its neighbours: the west biome up to the chunk's first four block
+   * columns, the east biome beyond, so biome blending cannot carry the west biome to the centre.
+   */
+  private static void setSplitBiomes(
+      ServerLevel level, ChunkPos chunk, ResourceKey<Biome> westKey, ResourceKey<Biome> eastKey) {
+    var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+    Holder<Biome> west = biomes.getOrThrow(westKey);
+    Holder<Biome> east = biomes.getOrThrow(eastKey);
+    int split = chunk.x() * 4 + 1;
+    for (int dx = -1; dx <= 1; dx++) {
+      for (int dz = -1; dz <= 1; dz++) {
+        int chunkX = chunk.x() + dx;
+        int chunkZ = chunk.z() + dz;
+        LevelChunkSection[] sections = level.getChunk(chunkX, chunkZ).getSections();
+        for (int index = 0; index < sections.length; index++) {
+          int sectionY = level.getSectionYFromSectionIndex(index);
+          sections[index].fillBiomesFromNoise(
+              (qx, qy, qz, sampler) -> qx < split ? west : east,
+              null,
+              chunkX * 4,
+              sectionY * 4,
+              chunkZ * 4);
+        }
+      }
+    }
   }
 
   private static void setColumnBiomes(
