@@ -5,6 +5,7 @@ import dev.cjber.regionalresources.config.RegionalConfig;
 import dev.cjber.regionalresources.config.ResourceConfig;
 import dev.cjber.regionalresources.world.RegionMath;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -23,6 +24,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
@@ -30,6 +32,8 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldDimensions;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
@@ -57,20 +61,28 @@ public final class ScreenshotMode {
     INFO
   }
 
-  private record Shot(String name, Kind kind, String resource, double distance, double height) {}
+  private record Shot(
+      String name, Kind kind, String resource, double distance, double height, double angle) {}
 
   private static final List<Shot> SHOTS =
       List.of(
-          new Shot("iron-cluster", Kind.ORE, "iron", 7.0, 3.0),
-          new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0),
-          new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0),
-          new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0));
+          new Shot("iron-cluster", Kind.ORE, "iron", 5.0, 0.4, 0.0),
+          new Shot("iron-cluster-alt", Kind.ORE, "iron", 5.0, 0.4, 28.0),
+          new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
+          new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
+          new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
+
+  private record LeadScene(BlockPos center, int stepX, int stepZ) {}
+
+  private record LeadCluster(BlockPos center, int count, int gap, double score) {}
 
   private static boolean enabled;
   private static int state;
   private static int ticks;
   private static int shotIndex;
   private static int stage;
+  private static volatile boolean setupDone;
+  private static LeadScene leadScene;
 
   /** Command to run as the player at frame time so its output shows in chat; empty for none. */
   private static String chatCommand = "";
@@ -91,6 +103,7 @@ public final class ScreenshotMode {
     ticks++;
     switch (state) {
       case 0 -> {
+        leadScene = null;
         if (ticks == 30) {
           client.getWindow().setWindowed(1920, 1080);
           client.options.tutorialStep = TutorialSteps.NONE;
@@ -151,14 +164,15 @@ public final class ScreenshotMode {
     client.player.getAbilities().flying = true;
     if (stage == 0 && ticks >= 20) {
       client.options.hideGui = shot.kind == Kind.ORE || shot.kind == Kind.CROP;
+      setupDone = false;
       runSetup(server, shot);
       stage = 1;
       ticks = 0;
-    } else if (stage == 1 && ticks >= 400) {
+    } else if (stage == 1 && ticks >= 20 && setupDone) {
       runFrame(server);
       stage = 2;
       ticks = 0;
-    } else if (stage == 2 && ticks >= 80) {
+    } else if (stage == 2 && ticks >= 100) {
       Screenshot.grab(
           client.gameDirectory, shot.name + ".png", client.getMainRenderTarget(), 1, message -> {});
       stage = 3;
@@ -173,41 +187,49 @@ public final class ScreenshotMode {
   /** Finds the shot's scene on the server and teleports the player to its camera position. */
   private static void runSetup(IntegratedServer server, Shot shot) {
     server.execute(() -> {
-      ServerLevel level = server.overworld();
-      for (String command :
-          new String[] {
-            "gamemode creative @a",
-            "time set noon",
-            "weather clear",
-            "gamerule doDaylightCycle false",
-            "gamerule doWeatherCycle false",
-            "gamerule doMobSpawning false",
-            "kill @e[type=!player]",
-            shot.kind == Kind.ORE
-                ? "effect give @a minecraft:night_vision infinite 0 true"
-                : "effect clear @a"
-          }) {
-        runCommand(server, level, command);
-      }
-      for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-        player.getAbilities().flying = true;
-        player.onUpdateAbilities();
-      }
-      RegionalConfig config = RegionalResources.config();
-      ResourceConfig resource = resourceById(config, shot.resource);
-      Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(resource.block));
-      Block deepslateBlock =
-          resource.isOre()
-              ? BuiltInRegistries.BLOCK.getValue(Identifier.parse(resource.deepslateBlock))
-              : block;
-      List<int[]> candidates = candidateRegions(config, level.getSeed(), shot.resource);
-      chatCommand = "";
-      for (int[] region : candidates) {
-        if (frameRegion(server, level, config, resource, block, deepslateBlock, region, shot)) {
-          return;
+      try {
+        ServerLevel level = server.overworld();
+        for (String command :
+            new String[] {
+              "gamemode creative @a",
+              "time set noon",
+              "weather clear",
+              "gamerule doDaylightCycle false",
+              "gamerule doWeatherCycle false",
+              "gamerule doMobSpawning false",
+              "kill @e[type=!player]",
+              "effect clear @a"
+            }) {
+          runCommand(server, level, command);
         }
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+          player.getAbilities().flying = true;
+          player.onUpdateAbilities();
+        }
+        RegionalConfig config = RegionalResources.config();
+        ResourceConfig resource = resourceById(config, shot.resource);
+        Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(resource.block));
+        Block deepslateBlock =
+            resource.isOre()
+                ? BuiltInRegistries.BLOCK.getValue(Identifier.parse(resource.deepslateBlock))
+                : block;
+        chatCommand = "";
+        if (shot.kind == Kind.ORE) {
+          if (frameLeadScene(server, level, config, resource, block, deepslateBlock, shot)) {
+            return;
+          }
+        } else {
+          List<int[]> candidates = candidateRegions(config, level.getSeed(), shot.resource);
+          for (int[] region : candidates) {
+            if (frameRegion(server, level, config, resource, block, deepslateBlock, region, shot)) {
+              return;
+            }
+          }
+        }
+        RegionalResources.LOGGER.error("No usable region for {}", shot.name);
+      } finally {
+        setupDone = true;
       }
-      RegionalResources.LOGGER.error("No usable region for {}", shot.name);
     });
   }
 
@@ -262,6 +284,292 @@ public final class ScreenshotMode {
         config.emptyWeight);
   }
 
+  /** Finds a shallow real ore cluster in a hillside and exposes it in a natural cliff cut. */
+  private static boolean frameLeadScene(
+      IntegratedServer server,
+      ServerLevel level,
+      RegionalConfig config,
+      ResourceConfig resource,
+      Block block,
+      Block deepslateBlock,
+      Shot shot) {
+    if (leadScene == null) {
+      LeadCluster cluster = findLeadCluster(level, config, resource, block, deepslateBlock);
+      if (cluster == null) {
+        return false;
+      }
+      int[] view = chooseView(level, cluster.center());
+      carveLeadScene(level, cluster.center(), view[0], view[1], block, deepslateBlock);
+      leadScene = new LeadScene(cluster.center(), view[0], view[1]);
+      RegionalResources.LOGGER.info(
+          "Lead scene at {} with {} nearby ores, surface gap {}, open side ({}, {})",
+          cluster.center(),
+          cluster.count(),
+          cluster.gap(),
+          view[0],
+          view[1]);
+    }
+    LeadScene scene = leadScene;
+    double radians = Math.toRadians(shot.angle);
+    double cos = Math.cos(radians);
+    double sin = Math.sin(radians);
+    double vx = scene.stepX() * cos - scene.stepZ() * sin;
+    double vz = scene.stepX() * sin + scene.stepZ() * cos;
+    Vec3 target = Vec3.atCenterOf(scene.center()).add(0.0, 0.3, 0.0);
+    Vec3 eye =
+        new Vec3(
+            target.x + vx * shot.distance,
+            scene.center().getY() + shot.height,
+            target.z + vz * shot.distance);
+    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 500 : 11500));
+    runCommand(server, level, look(eye, target));
+    RegionalResources.LOGGER.info("{} framed at {} from {}", shot.name, scene.center(), eye);
+    return true;
+  }
+
+  private static LeadCluster findLeadCluster(
+      ServerLevel level,
+      RegionalConfig config,
+      ResourceConfig resource,
+      Block block,
+      Block deepslateBlock) {
+    List<int[]> regions = candidateRegions(config, level.getSeed(), resource.id);
+    LeadCluster best = null;
+    int checked = 0;
+    for (int[] region : regions) {
+      if (checked++ >= 12) {
+        break;
+      }
+      LeadCluster candidate =
+          bestClusterInRegion(level, config, region, resource, block, deepslateBlock);
+      if (candidate != null && (best == null || candidate.score() > best.score())) {
+        best = candidate;
+      }
+      if (best != null && best.count() >= 14 && best.gap() >= 5 && best.gap() <= 9) {
+        break;
+      }
+    }
+    return best;
+  }
+
+  private static LeadCluster bestClusterInRegion(
+      ServerLevel level,
+      RegionalConfig config,
+      int[] region,
+      ResourceConfig resource,
+      Block block,
+      Block deepslateBlock) {
+    int centerChunkX = region[0] * config.regionChunks + config.regionChunks / 2;
+    int centerChunkZ = region[1] * config.regionChunks + config.regionChunks / 2;
+    int minY = Math.max(resource.minY, 30);
+    int maxY = Math.min(resource.maxY, 85);
+    List<BlockPos> ores = new ArrayList<>();
+    for (int chunkX = centerChunkX - 2; chunkX <= centerChunkX + 1; chunkX++) {
+      for (int chunkZ = centerChunkZ - 2; chunkZ <= centerChunkZ + 1; chunkZ++) {
+        level.getChunk(chunkX, chunkZ);
+        for (int x = chunkX * 16; x < chunkX * 16 + 16; x++) {
+          for (int z = chunkZ * 16; z < chunkZ * 16 + 16; z++) {
+            for (int y = minY; y <= maxY; y++) {
+              Block current = level.getBlockState(new BlockPos(x, y, z)).getBlock();
+              if (current == block || current == deepslateBlock) {
+                ores.add(new BlockPos(x, y, z));
+              }
+            }
+          }
+        }
+      }
+    }
+    if (ores.isEmpty()) {
+      return null;
+    }
+    LeadCluster best = null;
+    for (BlockPos pos : ores) {
+      int surfaceY =
+          level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()) - 1;
+      int gap = surfaceY - pos.getY();
+      if (gap < 3 || gap > 16 || !dryGround(level, pos.getX(), surfaceY, pos.getZ())) {
+        continue;
+      }
+      int count = 0;
+      for (BlockPos other : ores) {
+        if (Math.abs(other.getX() - pos.getX()) <= 3
+            && Math.abs(other.getY() - pos.getY()) <= 3
+            && Math.abs(other.getZ() - pos.getZ()) <= 3) {
+          count++;
+        }
+      }
+      if (count < 8) {
+        continue;
+      }
+      double score = count * 4.0 - Math.abs(gap - 7) * 2.5;
+      if (best == null || score > best.score()) {
+        best = new LeadCluster(pos, count, gap, score);
+      }
+    }
+    return best;
+  }
+
+  private static boolean dryGround(ServerLevel level, int x, int y, int z) {
+    for (int dy = -1; dy <= 1; dy++) {
+      if (!level.getBlockState(new BlockPos(x, y + dy, z)).getFluidState().isEmpty()) {
+        return false;
+      }
+    }
+    return !level.getBlockState(new BlockPos(x, y, z)).isAir();
+  }
+
+  /** Picks the side of the deposit that opens downhill toward the most open, dry ground. */
+  private static int[] chooseView(ServerLevel level, BlockPos center) {
+    int cx = center.getX();
+    int cz = center.getZ();
+    for (int dx = -1; dx <= 1; dx++) {
+      for (int dz = -1; dz <= 1; dz++) {
+        level.getChunk(Math.floorDiv(cx, 16) + dx, Math.floorDiv(cz, 16) + dz);
+      }
+    }
+    int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    int[] best = dirs[0];
+    double bestScore = Double.MAX_VALUE;
+    for (int[] dir : dirs) {
+      double sum = 0.0;
+      int samples = 0;
+      boolean wet = false;
+      for (int dist = 2; dist <= 9; dist++) {
+        for (int lat = -2; lat <= 2; lat++) {
+          int x = cx + dir[0] * dist - dir[1] * lat;
+          int z = cz + dir[1] * dist + dir[0] * lat;
+          int height = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+          BlockPos ground = new BlockPos(x, height - 1, z);
+          if (!level.getBlockState(ground).getFluidState().isEmpty()) {
+            wet = true;
+          }
+          sum += height;
+          samples++;
+        }
+      }
+      double score = sum / samples - (Math.abs(dir[0]) == 1 ? 1.0 : 0.0) + (wet ? 12.0 : 0.0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = dir;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Cuts an open ravine into the hillside around the real ore cluster. The cliff plane passes
+   * through the deposit so the vein stands out from the rock face, with stone kept behind every
+   * protruding ore block so nothing floats.
+   */
+  private static void carveLeadScene(
+      ServerLevel level, BlockPos center, int stepX, int stepZ, Block ore, Block deepslateOre) {
+    int cx = center.getX();
+    int cy = center.getY();
+    int cz = center.getZ();
+    for (int dx = -2; dx <= 2; dx++) {
+      for (int dz = -2; dz <= 2; dz++) {
+        level.getChunk(Math.floorDiv(cx, 16) + dx, Math.floorDiv(cz, 16) + dz);
+      }
+    }
+    int ux = -stepZ;
+    int uz = stepX;
+    List<BlockPos> cluster = new ArrayList<>();
+    List<Integer> depths = new ArrayList<>();
+    for (int dx = -4; dx <= 4; dx++) {
+      for (int dz = -4; dz <= 4; dz++) {
+        for (int dy = -4; dy <= 4; dy++) {
+          BlockPos pos = new BlockPos(cx + dx, cy + dy, cz + dz);
+          if (isOre(level, pos, ore, deepslateOre)) {
+            cluster.add(pos);
+            depths.add(dx * stepX + dz * stepZ);
+          }
+        }
+      }
+    }
+    if (depths.isEmpty()) {
+      return;
+    }
+    Collections.sort(depths);
+    int cut = depths.get(Math.max(0, (depths.size() - 1) * 2 / 5));
+    Set<Long> support = new HashSet<>();
+    for (BlockPos pos : cluster) {
+      int depth = (pos.getX() - cx) * stepX + (pos.getZ() - cz) * stepZ;
+      if (depth <= cut) {
+        continue;
+      }
+      int x = pos.getX() - stepX;
+      int z = pos.getZ() - stepZ;
+      while ((x - cx) * stepX + (z - cz) * stepZ > cut) {
+        support.add(BlockPos.asLong(x, pos.getY(), z));
+        x -= stepX;
+        z -= stepZ;
+      }
+    }
+    for (int x = cx - 16; x <= cx + 16; x++) {
+      for (int z = cz - 16; z <= cz + 16; z++) {
+        int dx = x - cx;
+        int dz = z - cz;
+        int depth = dx * stepX + dz * stepZ;
+        int lateral = dx * ux + dz * uz;
+        if (depth < cut - 2 || depth > 13) {
+          continue;
+        }
+        int absLateral = Math.abs(lateral);
+        double width = 6.3 - Math.max(0, depth - 4) * 0.35 + 0.75 * jag(lateral, 17, depth);
+        boolean inside = absLateral <= width;
+        boolean rim = !inside && absLateral <= width + 2.0;
+        if (!inside && !rim) {
+          continue;
+        }
+        int floorY =
+            cy
+                - 3
+                - (int) Math.floor(Math.max(0, depth - 2) * 0.32)
+                + Math.max(0, absLateral - 4)
+                + (jag(x, 31, z) > 0 ? 1 : 0);
+        int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 3, cy + 18);
+        for (int y = floorY + 1; y <= top; y++) {
+          BlockPos pos = new BlockPos(x, y, z);
+          BlockState state = level.getBlockState(pos);
+          if (state.isAir()) {
+            continue;
+          }
+          Block current = state.getBlock();
+          if (inside) {
+            if (current == ore || current == deepslateOre) {
+              continue;
+            }
+            int cutAt = cut + Math.max(0, jag(lateral, y, 91));
+            if (depth <= cutAt || support.contains(pos.asLong())) {
+              continue;
+            }
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+          } else {
+            if (!state.is(BlockTags.LEAVES) && !state.is(BlockTags.LOGS)) {
+              continue;
+            }
+            if (depth <= cut + 1) {
+              continue;
+            }
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+          }
+        }
+      }
+    }
+  }
+
+  private static boolean isOre(ServerLevel level, BlockPos pos, Block ore, Block deepslateOre) {
+    Block block = level.getBlockState(pos).getBlock();
+    return block == ore || block == deepslateOre;
+  }
+
+  private static int jag(int a, int b, int c) {
+    int hash = a * 73856093 ^ b * 19349663 ^ c * 83492791;
+    hash = (hash ^ (hash >>> 13)) * 0x5bd1e995;
+    hash ^= hash >>> 15;
+    return Math.floorMod(hash, 3) - 1;
+  }
+
   private static boolean frameRegion(
       MinecraftServer server,
       ServerLevel level,
@@ -277,8 +585,8 @@ public final class ScreenshotMode {
     for (int chunkX = centerChunkX - 2; chunkX <= centerChunkX + 1; chunkX++) {
       for (int chunkZ = centerChunkZ - 2; chunkZ <= centerChunkZ + 1; chunkZ++) {
         level.getChunk(chunkX, chunkZ);
-        int minY = shot.kind == Kind.ORE ? Math.max(8, resource.minY) : level.getSeaLevel() - 4;
-        int maxY = shot.kind == Kind.ORE ? Math.min(40, resource.maxY) : level.getSeaLevel() + 70;
+        int minY = level.getSeaLevel() - 4;
+        int maxY = level.getSeaLevel() + 70;
         for (int x = chunkX * 16; x < chunkX * 16 + 16; x++) {
           for (int z = chunkZ * 16; z < chunkZ * 16 + 16; z++) {
             for (int y = minY; y <= maxY; y++) {
@@ -291,7 +599,7 @@ public final class ScreenshotMode {
         }
       }
     }
-    int radius = shot.kind == Kind.ORE ? 3 : 4;
+    int radius = 4;
     BlockPos best = null;
     int bestCount = 0;
     for (long packed : found) {
@@ -315,9 +623,6 @@ public final class ScreenshotMode {
       return false;
     }
     Vec3 target = Vec3.atCenterOf(best);
-    if (shot.kind == Kind.ORE) {
-      carveCavity(level, best, block, deepslateBlock);
-    }
     if (shot.kind == Kind.INFO) {
       chatCommand = "regional_resources info";
       chatPosition = Vec3.atCenterOf(best);
@@ -329,7 +634,7 @@ public final class ScreenshotMode {
     if (shot.kind == Kind.FIND && !prepareFind(config, level, resource, region)) {
       return false;
     }
-    runCommand(server, level, look(eye, target.add(0.0, shot.kind == Kind.ORE ? 0.5 : 0.0, 0.0)));
+    runCommand(server, level, look(eye, target));
     RegionalResources.LOGGER.info(
         "{} framed at {} in region {}, {} ({} blocks)",
         shot.name,
@@ -338,22 +643,6 @@ public final class ScreenshotMode {
         region[1],
         bestCount);
     return true;
-  }
-
-  /** Removes everything but the ore around the cluster so the deposit stands in the open. */
-  private static void carveCavity(
-      ServerLevel level, BlockPos center, Block ore, Block deepslateOre) {
-    for (int x = center.getX() - 8; x <= center.getX() + 8; x++) {
-      for (int z = center.getZ() - 8; z <= center.getZ() + 8; z++) {
-        for (int y = center.getY() - 1; y <= center.getY() + 6; y++) {
-          BlockPos pos = new BlockPos(x, y, z);
-          Block current = level.getBlockState(pos).getBlock();
-          if (current != ore && current != deepslateOre) {
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-          }
-        }
-      }
-    }
   }
 
   /**
