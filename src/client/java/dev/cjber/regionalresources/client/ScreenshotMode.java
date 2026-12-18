@@ -67,8 +67,8 @@ public final class ScreenshotMode {
 
   private static final List<Shot> SHOTS =
       List.of(
-          new Shot("iron-cluster", Kind.ORE, "iron", 3.6, 1.0, 0.0),
-          new Shot("iron-cluster-alt", Kind.ORE, "iron", 3.6, 1.0, 30.0),
+          new Shot("iron-cluster", Kind.ORE, "iron", 3.0, 1.0, 0.0),
+          new Shot("iron-cluster-alt", Kind.ORE, "iron", 3.0, 1.0, 30.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
           new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
@@ -550,6 +550,7 @@ public final class ScreenshotMode {
     int ux = -stepZ;
     int uz = stepX;
     List<BlockPos> cluster = new ArrayList<>();
+    Set<Long> clusterBlocks = new HashSet<>();
     Map<Long, Integer> rayDepth = new HashMap<>();
     List<int[]> oreRays = new ArrayList<>();
     int faceDepth = Integer.MIN_VALUE;
@@ -559,6 +560,7 @@ public final class ScreenshotMode {
           BlockPos pos = new BlockPos(cx + dx, cy + dy, cz + dz);
           if (isOre(level, pos, ore, deepslateOre)) {
             cluster.add(pos);
+            clusterBlocks.add(pos.asLong());
             int lateral = dx * ux + dz * uz;
             int depth = dx * stepX + dz * stepZ;
             rayDepth.merge(rayKey(lateral, pos.getY()), depth, Math::max);
@@ -631,7 +633,9 @@ public final class ScreenshotMode {
           }
           Block current = state.getBlock();
           if (current == ore || current == deepslateOre) {
-            continue;
+            if (clusterBlocks.contains(pos.asLong())) {
+              continue;
+            }
           }
           level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
         }
