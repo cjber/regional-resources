@@ -67,7 +67,7 @@ public final class ScreenshotMode {
 
   private static final List<Shot> SHOTS =
       List.of(
-          new Shot("iron-cluster", Kind.ORE, "iron", 4.2, 1.1, 0.0),
+          new Shot("iron-cluster", Kind.ORE, "iron", 3.8, 1.1, 0.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
           new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
