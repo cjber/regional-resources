@@ -197,7 +197,10 @@ public final class RegionalCommands {
     }
     int sampleX = chunkX * 16 + 8;
     int sampleZ = chunkZ * 16 + 8;
-    int sampleY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, sampleX, sampleZ);
+    int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, sampleX, sampleZ);
+    boolean atSurface = !resource.isOre() || resource.surfaceBiome;
+    int blockY = resource.isOre() ? Math.floorDiv(resource.minY + resource.maxY, 2) : surfaceY;
+    int sampleY = RegionMath.biomeSampleY(surfaceY, blockY, atSurface);
     Holder<Biome> biome = level.getBiome(new BlockPos(sampleX, sampleY, sampleZ));
     return RegionalFeature.biomeAllowed(biome, resource.biomes);
   }

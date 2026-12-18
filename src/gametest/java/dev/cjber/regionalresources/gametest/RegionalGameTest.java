@@ -10,10 +10,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -22,9 +24,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
 public final class RegionalGameTest {
@@ -43,6 +50,7 @@ public final class RegionalGameTest {
       checkBiomeFilter(level, base + 500);
       checkSweetBerryCrop(level, base + 600);
       checkMultipleClusters(level, base + 700);
+      checkSurfaceBiomeRule(level, base + 800);
       checkCommands(level);
       checkReload(level);
     } catch (AssertionError error) {
@@ -184,6 +192,7 @@ public final class RegionalGameTest {
     RegionalResources.replaceConfig(config);
     ChunkPos chunk = new ChunkPos(base, base);
     level.getChunk(chunk.x(), chunk.z());
+    flattenGrass(level, chunk, 60);
     placeFeature(level, RegionalResources.REGIONAL_CROP_KEY, chunk);
     int count = countInChunk(level, chunk, Blocks.PUMPKIN);
     require(count > 0 && count <= 8, "crop patch places between 1 and 8 pumpkins, found " + count);
@@ -191,7 +200,9 @@ public final class RegionalGameTest {
     require(found != null, "pumpkin patch is present");
     BlockState ground = level.getBlockState(found.below());
     require(
-        ground.is(BlockTags.DIRT) || ground.is(Blocks.FARMLAND),
+        ground.is(BlockTags.DIRT)
+            || ground.is(BlockTags.GRASS_BLOCKS)
+            || ground.is(Blocks.FARMLAND),
         "pumpkins sit on dirt or farmland");
   }
 
@@ -289,6 +300,7 @@ public final class RegionalGameTest {
     RegionalResources.replaceConfig(config);
     ChunkPos chunk = new ChunkPos(base, base);
     level.getChunk(chunk.x(), chunk.z());
+    flattenGrass(level, chunk, 60);
     placeFeature(level, RegionalResources.REGIONAL_CROP_KEY, chunk);
     int count = countInChunk(level, chunk, Blocks.SWEET_BERRY_BUSH);
     require(
@@ -300,8 +312,106 @@ public final class RegionalGameTest {
         state.getValue(SweetBerryBushBlock.AGE) == 3, "sweet berry bushes are placed fully grown");
     BlockState ground = level.getBlockState(found.below());
     require(
-        ground.is(BlockTags.DIRT) || ground.is(Blocks.FARMLAND),
+        ground.is(BlockTags.DIRT)
+            || ground.is(BlockTags.GRASS_BLOCKS)
+            || ground.is(Blocks.FARMLAND),
         "sweet berry bushes sit on dirt or farmland");
+  }
+
+  private static void checkSurfaceBiomeRule(ServerLevel level, int base) {
+    RegionalConfig config = new RegionalConfig();
+    config.regionChunks = 1;
+    config.salt = 71L;
+    config.emptyWeight = 0.0;
+    ResourceConfig gold = ore("gold", "minecraft:gold_block", 4);
+    gold.biomes = List.of("minecraft:plains");
+    gold.surfaceBiome = true;
+    config.resources = List.of(gold);
+    config.normalize();
+    RegionalResources.replaceConfig(config);
+    ChunkPos chunk = new ChunkPos(base, base);
+    level.getChunk(chunk.x(), chunk.z());
+    flattenGrass(level, chunk, 60);
+    setColumnBiomes(level, chunk, Biomes.LUSH_CAVES, Biomes.PLAINS);
+    int centerX = chunk.getMinBlockX() + 8;
+    int centerZ = chunk.getMinBlockZ() + 8;
+    require(
+        level.getBiome(new BlockPos(centerX, 60, centerZ)).is(Biomes.PLAINS),
+        "test chunk surface biome is plains at "
+            + level.getBiome(new BlockPos(centerX, 60, centerZ)));
+    require(
+        level.getBiome(new BlockPos(centerX, -62, centerZ)).is(Biomes.LUSH_CAVES),
+        "test chunk ore-level biome is lush caves at "
+            + level.getBiome(new BlockPos(centerX, -62, centerZ)));
+    fillStone(level, chunk);
+    placeFeature(level, RegionalResources.REGIONAL_ORE_KEY, chunk);
+    require(
+        countInChunk(level, chunk, Blocks.GOLD_BLOCK) == 4,
+        "surface biome rule places the plains-only ore under plains even when the ore-level biome is lush caves");
+
+    fillStone(level, chunk);
+    ResourceConfig caveGold = ore("gold", "minecraft:gold_block", 4);
+    caveGold.biomes = List.of("minecraft:plains");
+    caveGold.surfaceBiome = false;
+    config.resources = List.of(caveGold);
+    config.normalize();
+    RegionalResources.replaceConfig(config);
+    boolean placed = tryPlaceFeature(level, RegionalResources.REGIONAL_ORE_KEY, chunk);
+    int caveGoldCount = countInChunk(level, chunk, Blocks.GOLD_BLOCK);
+    require(
+        !placed && caveGoldCount == 0,
+        "cave biome rule blocks the plains-only ore where the ore-level biome is lush caves (placed="
+            + placed
+            + ", blocks="
+            + caveGoldCount
+            + ")");
+  }
+
+  private static void setColumnBiomes(
+      ServerLevel level,
+      ChunkPos chunk,
+      net.minecraft.resources.ResourceKey<Biome> deepKey,
+      net.minecraft.resources.ResourceKey<Biome> upperKey) {
+    Holder<Biome> deep = level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(deepKey);
+    Holder<Biome> upper =
+        level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(upperKey);
+    for (int dx = -1; dx <= 1; dx++) {
+      for (int dz = -1; dz <= 1; dz++) {
+        int chunkX = chunk.x() + dx;
+        int chunkZ = chunk.z() + dz;
+        ChunkAccess access = level.getChunk(chunkX, chunkZ);
+        LevelChunkSection[] sections = access.getSections();
+        for (int index = 0; index < sections.length; index++) {
+          int sectionY = level.getSectionYFromSectionIndex(index);
+          Holder<Biome> holder = sectionY <= Math.floorDiv(-62, 16) ? deep : upper;
+          sections[index].fillBiomesFromNoise(
+              (qx, qy, qz, sampler) -> holder, null, chunkX * 4, sectionY * 4, chunkZ * 4);
+        }
+      }
+    }
+  }
+
+  private static void flattenGrass(ServerLevel level, ChunkPos chunk, int surfaceY) {
+    int minX = chunk.getMinBlockX();
+    int minZ = chunk.getMinBlockZ();
+    for (int x = 0; x < 16; x++) {
+      for (int z = 0; z < 16; z++) {
+        int blockX = minX + x;
+        int blockZ = minZ + z;
+        int current = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, blockX, blockZ);
+        int clearTo = Math.max(current + 2, surfaceY + 8);
+        for (int y = surfaceY; y <= clearTo; y++) {
+          BlockPos pos = new BlockPos(blockX, y, blockZ);
+          if (!level.getBlockState(pos).isAir()) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+          }
+        }
+        level.setBlock(
+            new BlockPos(blockX, surfaceY - 1, blockZ), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+      }
+    }
+    Heightmap.primeHeightmaps(
+        level.getChunk(chunk.x(), chunk.z()), EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG));
   }
 
   private static void checkMultipleClusters(ServerLevel level, int base) {
@@ -479,7 +589,7 @@ public final class RegionalGameTest {
     int count = 0;
     for (int x = 0; x < 16; x++) {
       for (int z = 0; z < 16; z++) {
-        for (int y = -64; y <= -50; y++) {
+        for (int y = -64; y <= 64; y++) {
           if (level
               .getBlockState(new BlockPos(chunk.getMinBlockX() + x, y, chunk.getMinBlockZ() + z))
               .is(block)) {
@@ -495,7 +605,7 @@ public final class RegionalGameTest {
       ServerLevel level, ChunkPos chunk, net.minecraft.world.level.block.Block block) {
     for (int x = 0; x < 16; x++) {
       for (int z = 0; z < 16; z++) {
-        for (int y = -64; y <= -50; y++) {
+        for (int y = -64; y <= 64; y++) {
           BlockPos pos = new BlockPos(chunk.getMinBlockX() + x, y, chunk.getMinBlockZ() + z);
           if (level.getBlockState(pos).is(block)) {
             return pos;

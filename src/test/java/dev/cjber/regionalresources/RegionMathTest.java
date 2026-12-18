@@ -29,6 +29,14 @@ class RegionMathTest {
   }
 
   @Test
+  void biomeSampleYUsesSurfaceOrBlockHeight() {
+    assertEquals(64, RegionMath.biomeSampleY(64, -32, true));
+    assertEquals(-32, RegionMath.biomeSampleY(64, -32, false));
+    assertEquals(0, RegionMath.biomeSampleY(0, -63, true));
+    assertEquals(-63, RegionMath.biomeSampleY(-63, -63, false));
+  }
+
+  @Test
   void selectionIsDeterministicForASeed() {
     int first = RegionMath.selectResource(42L, 7L, 3, -2, TWO, 0.0);
     for (int i = 0; i < 20; i++) {

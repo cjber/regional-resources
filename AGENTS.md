@@ -20,8 +20,8 @@ from `CHANGELOG.md`, and uploads to CurseForge when `CURSEFORGE_TOKEN` is set.
 ## Conventions
 
 - Common code (`src/main`) never imports client classes.
-- Region assignment, cluster placement math and nearest-region search live in `RegionMath` free of
-  Minecraft types so JUnit covers them.
+- Region assignment, cluster placement math, nearest-region search and the biome sample height live in
+  `RegionMath` free of Minecraft types so JUnit covers them.
 - Every tunable value lives in `config/regional-resources.json` with a default; the mod works with no
   config file present.
 - Command text lives in `assets/regionalresources/lang/en_us.json` with matching fallback strings, so

@@ -72,13 +72,17 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
     if ((kind == Kind.ORE && !resource.isOre()) || (kind == Kind.CROP && !resource.isCrop())) {
       return false;
     }
-    int sampleX = chunk.getMinBlockX() + 8;
-    int sampleZ = chunk.getMinBlockZ() + 8;
-    BlockPos biomeSample =
-        new BlockPos(
-            sampleX, level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, sampleX, sampleZ), sampleZ);
-    if (!biomeAllowed(level.getBiome(biomeSample), resource.biomes)) {
-      return false;
+    if (kind == Kind.CROP) {
+      int sampleX = chunk.getMinBlockX() + 8;
+      int sampleZ = chunk.getMinBlockZ() + 8;
+      BlockPos biomeSample =
+          new BlockPos(
+              sampleX,
+              level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, sampleX, sampleZ),
+              sampleZ);
+      if (!biomeAllowed(level.getBiome(biomeSample), resource.biomes)) {
+        return false;
+      }
     }
     BlockState state = resolveState(resource.block, false);
     if (state == null) {
@@ -157,7 +161,7 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
         } else if (current.is(BlockTags.STONE_ORE_REPLACEABLES)) {
           target = state;
         }
-        if (target == null) {
+        if (target == null || !oreBiomeAllowed(level, pos, resource)) {
           continue;
         }
         setBlock(level, pos, target);
@@ -213,7 +217,7 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
         }
         BlockPos below = pos.below();
         BlockState ground = level.getBlockState(below);
-        if (!ground.is(BlockTags.DIRT)) {
+        if (!ground.is(BlockTags.DIRT) && !ground.is(BlockTags.GRASS_BLOCKS)) {
           continue;
         }
         BlockState target = agedCrop;
@@ -238,6 +242,20 @@ public final class RegionalFeature extends Feature<NoneFeatureConfiguration> {
       }
     }
     return placedAny;
+  }
+
+  private static boolean oreBiomeAllowed(
+      WorldGenLevel level, BlockPos pos, ResourceConfig resource) {
+    if (resource.biomes == null || resource.biomes.isEmpty()) {
+      return true;
+    }
+    int surfaceY =
+        resource.surfaceBiome
+            ? level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, pos.getX(), pos.getZ())
+            : pos.getY();
+    int sampleY = RegionMath.biomeSampleY(surfaceY, pos.getY(), resource.surfaceBiome);
+    return biomeAllowed(
+        level.getBiome(new BlockPos(pos.getX(), sampleY, pos.getZ())), resource.biomes);
   }
 
   private static BlockState withMaxAge(BlockState state) {
