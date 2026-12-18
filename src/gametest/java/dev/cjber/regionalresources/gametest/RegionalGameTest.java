@@ -11,14 +11,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
@@ -28,8 +27,8 @@ import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
-public final class RegionalGameTest implements FabricGameTest {
-  @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 600)
+public final class RegionalGameTest {
+  @GameTest(maxTicks = 600)
   public void regionalOreAndCropSpawning(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
     RegionalConfig previous = RegionalResources.config();
@@ -60,38 +59,41 @@ public final class RegionalGameTest implements FabricGameTest {
   }
 
   private static void checkWorldgenRegistered(ServerLevel level) {
-    var registry = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
-    PlacedFeature regionalOre = registry.get(RegionalResources.REGIONAL_ORE_KEY);
-    PlacedFeature regionalCrop = registry.get(RegionalResources.REGIONAL_CROP_KEY);
+    var registry = level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE);
+    PlacedFeature regionalOre = registry.getValue(RegionalResources.REGIONAL_ORE_KEY);
+    PlacedFeature regionalCrop = registry.getValue(RegionalResources.REGIONAL_CROP_KEY);
     require(regionalOre != null, "regional ore placed feature is registered");
     require(regionalCrop != null, "regional crop placed feature is registered");
     var configured =
         level
             .registryAccess()
-            .registryOrThrow(Registries.CONFIGURED_FEATURE)
-            .get(
+            .lookupOrThrow(Registries.CONFIGURED_FEATURE)
+            .getValue(
                 ResourceKey.create(
                     Registries.CONFIGURED_FEATURE,
-                    ResourceLocation.fromNamespaceAndPath(
-                        RegionalResources.MOD_ID, "regional_ore")));
+                    Identifier.fromNamespaceAndPath(RegionalResources.MOD_ID, "regional_ore")));
     require(configured != null, "regional ore configured feature is registered");
     var biome = level.getBiome(new BlockPos(0, 64, 0));
     var settings = biome.value().getGenerationSettings();
     require(settings.hasFeature(regionalOre), "plains biome has the regional ore feature");
     require(settings.hasFeature(regionalCrop), "plains biome has the regional crop feature");
     PlacedFeature vanillaIron =
-        registry.get(
-            ResourceKey.create(
-                Registries.PLACED_FEATURE,
-                ResourceLocation.fromNamespaceAndPath("minecraft", "ore_iron_small")));
+        registry
+            .getOptional(
+                ResourceKey.create(
+                    Registries.PLACED_FEATURE,
+                    Identifier.fromNamespaceAndPath("minecraft", "ore_iron_small")))
+            .orElse(null);
     require(
         vanillaIron == null || !settings.hasFeature(vanillaIron),
         "default config removes vanilla ore_iron_small from plains");
     PlacedFeature vanillaPumpkin =
-        registry.get(
-            ResourceKey.create(
-                Registries.PLACED_FEATURE,
-                ResourceLocation.fromNamespaceAndPath("minecraft", "patch_pumpkin")));
+        registry
+            .getOptional(
+                ResourceKey.create(
+                    Registries.PLACED_FEATURE,
+                    Identifier.fromNamespaceAndPath("minecraft", "patch_pumpkin")))
+            .orElse(null);
     require(
         vanillaPumpkin == null || !settings.hasFeature(vanillaPumpkin),
         "default config removes vanilla patch_pumpkin from plains");
@@ -181,7 +183,7 @@ public final class RegionalGameTest implements FabricGameTest {
     config.normalize();
     RegionalResources.replaceConfig(config);
     ChunkPos chunk = new ChunkPos(base, base);
-    level.getChunk(chunk.x, chunk.z);
+    level.getChunk(chunk.x(), chunk.z());
     placeFeature(level, RegionalResources.REGIONAL_CROP_KEY, chunk);
     int count = countInChunk(level, chunk, Blocks.PUMPKIN);
     require(count > 0 && count <= 8, "crop patch places between 1 and 8 pumpkins, found " + count);
@@ -204,7 +206,7 @@ public final class RegionalGameTest implements FabricGameTest {
     config.normalize();
     RegionalResources.replaceConfig(config);
     ChunkPos chunk = new ChunkPos(base, base);
-    level.getChunk(chunk.x, chunk.z);
+    level.getChunk(chunk.x(), chunk.z());
     fillChunk(level, chunk, Blocks.DEEPSLATE.defaultBlockState());
     placeFeature(level, RegionalResources.REGIONAL_ORE_KEY, chunk);
     int deepslatePlaced = countInChunk(level, chunk, Blocks.DIAMOND_BLOCK);
@@ -286,7 +288,7 @@ public final class RegionalGameTest implements FabricGameTest {
     config.normalize();
     RegionalResources.replaceConfig(config);
     ChunkPos chunk = new ChunkPos(base, base);
-    level.getChunk(chunk.x, chunk.z);
+    level.getChunk(chunk.x(), chunk.z());
     placeFeature(level, RegionalResources.REGIONAL_CROP_KEY, chunk);
     int count = countInChunk(level, chunk, Blocks.SWEET_BERRY_BUSH);
     require(
@@ -404,30 +406,39 @@ public final class RegionalGameTest implements FabricGameTest {
     require(
         expectedBlocks == expectedCount,
         "chunk "
-            + chunk.x
+            + chunk.x()
             + ","
-            + chunk.z
+            + chunk.z()
             + " places "
             + expectedCount
             + " of expected block, found "
             + expectedBlocks);
     require(
         forbiddenBlocks == 0,
-        "chunk " + chunk.x + "," + chunk.z + " has no other resource, found " + forbiddenBlocks);
+        "chunk "
+            + chunk.x()
+            + ","
+            + chunk.z()
+            + " has no other resource, found "
+            + forbiddenBlocks);
   }
 
   private static void placeFeature(
       ServerLevel level, ResourceKey<PlacedFeature> key, ChunkPos chunk) {
     require(
         tryPlaceFeature(level, key, chunk),
-        "placed feature " + key.location() + " placed blocks in " + chunk);
+        "placed feature " + key.identifier() + " placed blocks in " + chunk);
   }
 
   private static boolean tryPlaceFeature(
       ServerLevel level, ResourceKey<PlacedFeature> key, ChunkPos chunk) {
     PlacedFeature feature =
-        level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE).get(key);
-    require(feature != null, "placed feature " + key.location() + " is registered");
+        level
+            .registryAccess()
+            .lookupOrThrow(Registries.PLACED_FEATURE)
+            .getOptional(key)
+            .orElse(null);
+    require(feature != null, "placed feature " + key.identifier() + " is registered");
     BlockPos origin = new BlockPos(chunk.getMinBlockX(), 0, chunk.getMinBlockZ());
     return feature.place(
         level, level.getChunkSource().getGenerator(), RandomSource.create(1L), origin);
@@ -452,7 +463,7 @@ public final class RegionalGameTest implements FabricGameTest {
   }
 
   private static void fillChunk(ServerLevel level, ChunkPos chunk, BlockState state) {
-    level.getChunk(chunk.x, chunk.z);
+    level.getChunk(chunk.x(), chunk.z());
     for (int x = 0; x < 16; x++) {
       for (int z = 0; z < 16; z++) {
         for (int y = -63; y <= -61; y++) {

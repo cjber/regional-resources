@@ -31,7 +31,7 @@ public final class RegionalCommands {
         Commands.literal("regional_resources")
             .then(
                 Commands.literal("reload")
-                    .requires(source -> source.hasPermission(2))
+                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .executes(context -> reload(context)))
             .then(Commands.literal("info").executes(context -> info(context)))
             .then(

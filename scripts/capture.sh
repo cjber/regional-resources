@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rebuild docs/screenshots from a fresh generated world with the mod loaded.
-# Needs Java 21 and Xvfb. Removes the local run world regional-demo first.
+# Needs Java 25 and Xvfb. Removes the local run world regional-demo first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf run/saves/regional-demo

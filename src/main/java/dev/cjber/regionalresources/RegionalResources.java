@@ -22,8 +22,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
@@ -64,8 +64,8 @@ public final class RegionalResources implements ModInitializer {
     return weights;
   }
 
-  public static ResourceLocation id(String path) {
-    return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+  public static Identifier id(String path) {
+    return Identifier.fromNamespaceAndPath(MOD_ID, path);
   }
 
   @Override
@@ -100,7 +100,7 @@ public final class RegionalResources implements ModInitializer {
   private static void removeReplacedFeatures(BiomeModificationContext context) {
     for (ResourceConfig resource : config().resources) {
       for (String replaced : resource.replace) {
-        ResourceLocation location = ResourceLocation.tryParse(replaced);
+        Identifier location = Identifier.tryParse(replaced);
         if (location != null) {
           context
               .getGenerationSettings()

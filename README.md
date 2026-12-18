@@ -66,7 +66,7 @@ Minecraft 1.21.1, Fabric Loader and Fabric API. Multiplayer is supported with th
 
 ## Build from source
 
-Java 21 and the Gradle wrapper are required.
+Java 25 and the Gradle wrapper are required.
 
 ```sh
 ./gradlew spotlessCheck build runGameTest   # jar in build/libs, unit tests and game tests

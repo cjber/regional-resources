@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Regional Resources is a Fabric mod for Minecraft 1.21.1 (Java 21) that locks configured ores and wild
+Regional Resources is a Fabric mod for Minecraft 26.1.2 (Java 25) that locks configured ores and wild
 crops to seeded chunk regions. It answers https://peon.gg/requests/129.
 
 ## Commands

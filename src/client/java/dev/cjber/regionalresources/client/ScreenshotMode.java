@@ -16,16 +16,15 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
@@ -109,10 +108,8 @@ public final class ScreenshotMode {
                     new LevelSettings(
                         "regional-demo",
                         GameType.CREATIVE,
-                        false,
-                        Difficulty.PEACEFUL,
+                        new LevelSettings.DifficultySettings(Difficulty.PEACEFUL, false, false),
                         true,
-                        new GameRules(),
                         WorldDataConfiguration.DEFAULT),
                     new WorldOptions(2026L, false, false),
                     ScreenshotMode::normalDimensions,
@@ -136,11 +133,8 @@ public final class ScreenshotMode {
     }
   }
 
-  private static WorldDimensions normalDimensions(RegistryAccess registryAccess) {
-    return registryAccess
-        .registryOrThrow(Registries.WORLD_PRESET)
-        .getOrThrow(WorldPresets.NORMAL)
-        .createWorldDimensions();
+  private static WorldDimensions normalDimensions(HolderLookup.Provider registries) {
+    return WorldPresets.createNormalWorldDimensions(registries);
   }
 
   private static void tickScene(Minecraft client) {
@@ -166,7 +160,7 @@ public final class ScreenshotMode {
       ticks = 0;
     } else if (stage == 2 && ticks >= 80) {
       Screenshot.grab(
-          client.gameDirectory, shot.name + ".png", client.getMainRenderTarget(), message -> {});
+          client.gameDirectory, shot.name + ".png", client.getMainRenderTarget(), 1, message -> {});
       stage = 3;
       ticks = 0;
     } else if (stage == 3 && ticks >= 10) {
@@ -201,10 +195,10 @@ public final class ScreenshotMode {
       }
       RegionalConfig config = RegionalResources.config();
       ResourceConfig resource = resourceById(config, shot.resource);
-      Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.parse(resource.block));
+      Block block = BuiltInRegistries.BLOCK.getValue(Identifier.parse(resource.block));
       Block deepslateBlock =
           resource.isOre()
-              ? BuiltInRegistries.BLOCK.get(ResourceLocation.parse(resource.deepslateBlock))
+              ? BuiltInRegistries.BLOCK.getValue(Identifier.parse(resource.deepslateBlock))
               : block;
       List<int[]> candidates = candidateRegions(config, level.getSeed(), shot.resource);
       chatCommand = "";
@@ -226,7 +220,10 @@ public final class ScreenshotMode {
       server
           .getCommands()
           .performPrefixedCommand(
-              player.createCommandSourceStack().withPosition(chatPosition).withPermission(4),
+              player
+                  .createCommandSourceStack()
+                  .withPosition(chatPosition)
+                  .withPermission(PermissionSet.ALL_PERMISSIONS),
               chatCommand);
     });
   }
