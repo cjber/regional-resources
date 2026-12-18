@@ -322,7 +322,7 @@ public final class ScreenshotMode {
     double away = scene.faceDepth() + shot.distance;
     Vec3 eye =
         new Vec3(target.x + vx * away, scene.center().getY() + shot.height, target.z + vz * away);
-    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 10500 : 1500));
+    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 1000 : 5000));
     runCommand(server, level, look(eye, target));
     RegionalResources.LOGGER.info("{} framed at {} from {}", shot.name, scene.center(), eye);
     return true;
