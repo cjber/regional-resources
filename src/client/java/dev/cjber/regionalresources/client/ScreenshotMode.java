@@ -113,6 +113,8 @@ public final class ScreenshotMode {
           client.getWindow().setWindowed(1920, 1080);
           client.options.tutorialStep = TutorialSteps.NONE;
           client.getTutorial().setStep(TutorialSteps.NONE);
+          // A section that compiles just before the shot would still be fading in.
+          client.options.chunkSectionFadeInTime().set(0.0);
         }
         if (ticks > 60
             && client.screen != null
@@ -174,11 +176,11 @@ public final class ScreenshotMode {
       runSetup(server, shot);
       stage = 1;
       ticks = 0;
-    } else if (stage == 1 && ticks >= 20 && setupDone) {
+    } else if (stage == 1 && ticks >= 20 && setupDone && sceneRendered(client, shot)) {
       runFrame(server);
       stage = 2;
       ticks = 0;
-    } else if (stage == 2 && ticks >= 100) {
+    } else if (stage == 2 && ticks >= 100 && sceneRendered(client, shot)) {
       Screenshot.grab(
           client.gameDirectory, shot.name + ".png", client.getMainRenderTarget(), 1, message -> {});
       stage = 3;
@@ -188,6 +190,21 @@ public final class ScreenshotMode {
       stage = 0;
       ticks = 0;
     }
+  }
+
+  /**
+   * True once every section in view has compiled, so no distant terrain is missing from the shot.
+   * After a minute it gives up with a warning rather than stall the capture.
+   */
+  private static boolean sceneRendered(Minecraft client, Shot shot) {
+    if (client.levelRenderer.hasRenderedAllSections()) {
+      return true;
+    }
+    if (ticks < 1200) {
+      return false;
+    }
+    RegionalResources.LOGGER.warn("{} still had sections compiling after a minute", shot.name);
+    return true;
   }
 
   /** Finds the shot's scene on the server and teleports the player to its camera position. */
