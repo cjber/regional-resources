@@ -66,8 +66,8 @@ public final class ScreenshotMode {
 
   private static final List<Shot> SHOTS =
       List.of(
-          new Shot("iron-cluster", Kind.ORE, "iron", 5.0, 0.4, 0.0),
-          new Shot("iron-cluster-alt", Kind.ORE, "iron", 5.0, 0.4, 28.0),
+          new Shot("iron-cluster", Kind.ORE, "iron", 6.5, 0.7, 0.0),
+          new Shot("iron-cluster-alt", Kind.ORE, "iron", 6.5, 0.7, 26.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
           new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
@@ -345,7 +345,7 @@ public final class ScreenshotMode {
       if (candidate != null && (best == null || candidate.score() > best.score())) {
         best = candidate;
       }
-      if (best != null && best.count() >= 14 && best.gap() >= 5 && best.gap() <= 9) {
+      if (best != null && best.count() >= 14 && best.gap() >= 3 && best.gap() <= 5) {
         break;
       }
     }
@@ -383,11 +383,12 @@ public final class ScreenshotMode {
       return null;
     }
     LeadCluster best = null;
+    double rejectedScore = Double.NEGATIVE_INFINITY;
     for (BlockPos pos : ores) {
       int surfaceY =
           level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()) - 1;
       int gap = surfaceY - pos.getY();
-      if (gap < 3 || gap > 16 || !dryGround(level, pos.getX(), surfaceY, pos.getZ())) {
+      if (gap < 3 || gap > 10 || !dryGround(level, pos.getX(), surfaceY, pos.getZ())) {
         continue;
       }
       int count = 0;
@@ -401,10 +402,20 @@ public final class ScreenshotMode {
       if (count < 8) {
         continue;
       }
-      double score = count * 4.0 - Math.abs(gap - 7) * 2.5;
-      if (best == null || score > best.score()) {
-        best = new LeadCluster(pos, count, gap, score);
+      double score = count * 4.0 - Math.abs(gap - 4) * 3.0;
+      if (level
+          .getBlockState(new BlockPos(pos.getX(), surfaceY, pos.getZ()))
+          .is(Blocks.GRASS_BLOCK)) {
+        score += 4.0;
       }
+      if ((best != null && score <= best.score()) || score <= rejectedScore) {
+        continue;
+      }
+      if (!dryArea(level, pos.getX(), pos.getY(), pos.getZ())) {
+        rejectedScore = score;
+        continue;
+      }
+      best = new LeadCluster(pos, count, gap, score);
     }
     return best;
   }
@@ -416,6 +427,28 @@ public final class ScreenshotMode {
       }
     }
     return !level.getBlockState(new BlockPos(x, y, z)).isAir();
+  }
+
+  private static boolean dryArea(ServerLevel level, int x, int y, int z) {
+    int radius = 13;
+    for (int chunkX = (x - radius) >> 4; chunkX <= (x + radius) >> 4; chunkX++) {
+      for (int chunkZ = (z - radius) >> 4; chunkZ <= (z + radius) >> 4; chunkZ++) {
+        level.getChunk(chunkX, chunkZ);
+      }
+    }
+    for (int dx = -radius; dx <= radius; dx++) {
+      for (int dz = -radius; dz <= radius; dz++) {
+        for (int dy = -6; dy <= 16; dy++) {
+          if (!level
+              .getBlockState(new BlockPos(x + dx, y + dy, z + dz))
+              .getFluidState()
+              .isEmpty()) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
   }
 
   /** Picks the side of the deposit that opens downhill toward the most open, dry ground. */
@@ -490,7 +523,7 @@ public final class ScreenshotMode {
       return;
     }
     Collections.sort(depths);
-    int cut = depths.get(Math.max(0, (depths.size() - 1) * 2 / 5));
+    int cut = depths.get(Math.max(0, (depths.size() - 1) / 2));
     Set<Long> support = new HashSet<>();
     for (BlockPos pos : cluster) {
       int depth = (pos.getX() - cx) * stepX + (pos.getZ() - cz) * stepZ;
