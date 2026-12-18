@@ -67,8 +67,8 @@ public final class ScreenshotMode {
 
   private static final List<Shot> SHOTS =
       List.of(
-          new Shot("iron-cluster", Kind.ORE, "iron", 3.6, 0.5, 0.0),
-          new Shot("iron-cluster-alt", Kind.ORE, "iron", 3.6, 0.5, 30.0),
+          new Shot("iron-cluster", Kind.ORE, "iron", 3.6, 1.0, 0.0),
+          new Shot("iron-cluster-alt", Kind.ORE, "iron", 3.6, 1.0, 30.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
           new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
@@ -319,7 +319,7 @@ public final class ScreenshotMode {
     double sin = Math.sin(radians);
     double vx = scene.stepX() * cos - scene.stepZ() * sin;
     double vz = scene.stepX() * sin + scene.stepZ() * cos;
-    Vec3 target = Vec3.atCenterOf(scene.center()).add(0.0, 0.0, 0.0);
+    Vec3 target = Vec3.atCenterOf(scene.center()).add(0.0, 0.2, 0.0);
     double away = scene.faceDepth() + shot.distance;
     Vec3 eye =
         new Vec3(target.x + vx * away, scene.center().getY() + shot.height, target.z + vz * away);
@@ -586,37 +586,30 @@ public final class ScreenshotMode {
           continue;
         }
         int absLateral = Math.abs(lateral);
-        double baseWidth = 8.0 - Math.max(0, depth - 4) * 0.4 + 0.75 * jag(lateral, 17, depth);
+        double baseWidth = 10.0 - Math.max(0, depth - 4) * 0.4 + 0.75 * jag(lateral, 17, depth);
         if (absLateral > baseWidth + 7.0) {
           continue;
         }
+        int ground = groundY(level, x, z);
         int floorY =
             cy
                 - 3
-                - (int) Math.floor(Math.max(0, depth - 2) * 0.3)
-                + Math.max(0, absLateral - 6)
+                + (int) Math.floor(Math.max(0, depth - 1) * 0.55)
+                + Math.max(0, absLateral - 4)
                 + (jag(x, 31, z) > 0 ? 1 : 0);
+        if (floorY >= ground) {
+          continue;
+        }
         int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 3, cy + 18);
         for (int y = floorY + 1; y <= top; y++) {
           double width = baseWidth + Math.max(0, y - (cy - 1)) * 0.7;
           boolean inside = absLateral <= width;
-          boolean rim = !inside && absLateral <= width + 2.0;
-          if (!inside && !rim) {
+          if (!inside) {
             continue;
           }
           BlockPos pos = new BlockPos(x, y, z);
           BlockState state = level.getBlockState(pos);
           if (state.isAir()) {
-            continue;
-          }
-          if (!inside) {
-            if (!state.is(BlockTags.LEAVES) && !state.is(BlockTags.LOGS)) {
-              continue;
-            }
-            if (depth <= 1) {
-              continue;
-            }
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             continue;
           }
           Integer oreDepth = rayDepth.get(rayKey(lateral, y));
