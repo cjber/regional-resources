@@ -67,8 +67,8 @@ public final class ScreenshotMode {
 
   private static final List<Shot> SHOTS =
       List.of(
-          new Shot("iron-cluster", Kind.ORE, "iron", 4.6, 0.8, 0.0),
-          new Shot("iron-cluster-alt", Kind.ORE, "iron", 4.6, 0.8, 28.0),
+          new Shot("iron-cluster", Kind.ORE, "iron", 3.8, 1.2, 0.0),
+          new Shot("iron-cluster-alt", Kind.ORE, "iron", 3.8, 1.2, 28.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
           new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
@@ -318,11 +318,11 @@ public final class ScreenshotMode {
     double sin = Math.sin(radians);
     double vx = scene.stepX() * cos - scene.stepZ() * sin;
     double vz = scene.stepX() * sin + scene.stepZ() * cos;
-    Vec3 target = Vec3.atCenterOf(scene.center()).add(0.0, 0.3, 0.0);
+    Vec3 target = Vec3.atCenterOf(scene.center()).add(0.0, 0.7, 0.0);
     double away = scene.faceDepth() + shot.distance;
     Vec3 eye =
         new Vec3(target.x + vx * away, scene.center().getY() + shot.height, target.z + vz * away);
-    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 500 : 11500));
+    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 11700 : 300));
     runCommand(server, level, look(eye, target));
     RegionalResources.LOGGER.info("{} framed at {} from {}", shot.name, scene.center(), eye);
     return true;
@@ -346,7 +346,7 @@ public final class ScreenshotMode {
       if (candidate != null && (best == null || candidate.score() > best.score())) {
         best = candidate;
       }
-      if (best != null && best.count() >= 14 && best.gap() >= 5 && best.gap() <= 7) {
+      if (best != null && best.count() >= 14 && best.gap() >= 4 && best.gap() <= 6) {
         break;
       }
     }
@@ -386,65 +386,53 @@ public final class ScreenshotMode {
     LeadCluster best = null;
     double rejectedScore = Double.NEGATIVE_INFINITY;
     for (BlockPos pos : ores) {
-      int surfaceY =
-          level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()) - 1;
-      int gap = surfaceY - pos.getY();
-      if (gap < 4 || gap > 10 || !dryGround(level, pos.getX(), surfaceY, pos.getZ())) {
-        continue;
-      }
       int count = 0;
+      int minX = pos.getX();
+      int maxX = pos.getX();
+      int minY = pos.getY();
+      int maxY = pos.getY();
+      int minZ = pos.getZ();
+      int maxZ = pos.getZ();
       for (BlockPos other : ores) {
         if (Math.abs(other.getX() - pos.getX()) <= 3
             && Math.abs(other.getY() - pos.getY()) <= 3
             && Math.abs(other.getZ() - pos.getZ()) <= 3) {
           count++;
+          minX = Math.min(minX, other.getX());
+          maxX = Math.max(maxX, other.getX());
+          minY = Math.min(minY, other.getY());
+          maxY = Math.max(maxY, other.getY());
+          minZ = Math.min(minZ, other.getZ());
+          maxZ = Math.max(maxZ, other.getZ());
         }
       }
       if (count < 8) {
         continue;
       }
-      double score = count * 4.0 - Math.abs(gap - 6) * 3.0;
+      BlockPos center = new BlockPos((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+      int surfaceY =
+          level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ())
+              - 1;
+      int gap = surfaceY - center.getY();
+      if (gap < 3 || gap > 8 || !dryGround(level, center.getX(), surfaceY, center.getZ())) {
+        continue;
+      }
+      double score = count * 4.0 - Math.abs(gap - 5) * 3.0;
       if (level
-          .getBlockState(new BlockPos(pos.getX(), surfaceY, pos.getZ()))
+          .getBlockState(new BlockPos(center.getX(), surfaceY, center.getZ()))
           .is(Blocks.GRASS_BLOCK)) {
         score += 4.0;
       }
       if ((best != null && score <= best.score()) || score <= rejectedScore) {
         continue;
       }
-      if (!dryArea(level, pos.getX(), pos.getY(), pos.getZ())) {
+      if (!dryArea(level, center.getX(), center.getY(), center.getZ())) {
         rejectedScore = score;
         continue;
       }
-      best = new LeadCluster(pos, count, gap, score);
+      best = new LeadCluster(center, count, gap, score);
     }
-    if (best == null) {
-      return null;
-    }
-    BlockPos anchor = best.center();
-    int minX = anchor.getX();
-    int maxX = anchor.getX();
-    int minY = anchor.getY();
-    int maxY = anchor.getY();
-    int minZ = anchor.getZ();
-    int maxZ = anchor.getZ();
-    for (BlockPos other : ores) {
-      if (Math.abs(other.getX() - anchor.getX()) <= 3
-          && Math.abs(other.getY() - anchor.getY()) <= 3
-          && Math.abs(other.getZ() - anchor.getZ()) <= 3) {
-        minX = Math.min(minX, other.getX());
-        maxX = Math.max(maxX, other.getX());
-        minY = Math.min(minY, other.getY());
-        maxY = Math.max(maxY, other.getY());
-        minZ = Math.min(minZ, other.getZ());
-        maxZ = Math.max(maxZ, other.getZ());
-      }
-    }
-    BlockPos center = new BlockPos((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
-    int centerSurface =
-        level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ())
-            - 1;
-    return new LeadCluster(center, best.count(), centerSurface - center.getY(), best.score());
+    return best;
   }
 
   private static boolean dryGround(ServerLevel level, int x, int y, int z) {
@@ -569,20 +557,24 @@ public final class ScreenshotMode {
           continue;
         }
         int absLateral = Math.abs(lateral);
-        double width = 6.8 - Math.max(0, depth - 4) * 0.35 + 0.75 * jag(lateral, 17, depth);
-        boolean inside = absLateral <= width;
-        boolean rim = !inside && absLateral <= width + 2.0;
-        if (!inside && !rim) {
+        double baseWidth = 6.0 - Math.max(0, depth - 4) * 0.35 + 0.75 * jag(lateral, 17, depth);
+        if (absLateral > baseWidth + 6.0) {
           continue;
         }
         int floorY =
             cy
-                - 3
-                - (int) Math.floor(Math.max(0, depth - 2) * 0.32)
+                - 2
+                - (int) Math.floor(Math.max(0, depth - 2) * 0.3)
                 + Math.max(0, absLateral - 5)
                 + (jag(x, 31, z) > 0 ? 1 : 0);
         int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 3, cy + 18);
         for (int y = floorY + 1; y <= top; y++) {
+          double width = baseWidth + Math.max(0, y - (cy - 1)) * 0.55;
+          boolean inside = absLateral <= width;
+          boolean rim = !inside && absLateral <= width + 2.0;
+          if (!inside && !rim) {
+            continue;
+          }
           BlockPos pos = new BlockPos(x, y, z);
           BlockState state = level.getBlockState(pos);
           if (state.isAir()) {
