@@ -322,7 +322,7 @@ public final class ScreenshotMode {
     double away = scene.faceDepth() + shot.distance;
     Vec3 eye =
         new Vec3(target.x + vx * away, scene.center().getY() + shot.height, target.z + vz * away);
-    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 11900 : 100));
+    runCommand(server, level, "time set " + (scene.stepX() > 0 ? 10500 : 1500));
     runCommand(server, level, look(eye, target));
     RegionalResources.LOGGER.info("{} framed at {} from {}", shot.name, scene.center(), eye);
     return true;
@@ -410,9 +410,7 @@ public final class ScreenshotMode {
         continue;
       }
       BlockPos center = new BlockPos((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
-      int surfaceY =
-          level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ())
-              - 1;
+      int surfaceY = groundY(level, center.getX(), center.getZ());
       int gap = surfaceY - center.getY();
       if (gap < 4 || gap > 9 || !dryGround(level, center.getX(), surfaceY, center.getZ())) {
         continue;
@@ -442,6 +440,24 @@ public final class ScreenshotMode {
       }
     }
     return !level.getBlockState(new BlockPos(x, y, z)).isAir();
+  }
+
+  /** Terrain surface under any trees, so logs and leaves do not count as ground. */
+  private static int groundY(ServerLevel level, int x, int z) {
+    int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+    int minY = level.getMinY();
+    while (y > minY) {
+      BlockPos pos = new BlockPos(x, y, z);
+      BlockState state = level.getBlockState(pos);
+      if (!state.isAir()
+          && !state.is(BlockTags.LOGS)
+          && !state.is(BlockTags.LEAVES)
+          && state.isSolidRender()) {
+        return y;
+      }
+      y--;
+    }
+    return y;
   }
 
   private static boolean dryArea(ServerLevel level, int x, int y, int z) {
@@ -486,7 +502,7 @@ public final class ScreenshotMode {
         for (int lat = -2; lat <= 2; lat++) {
           int x = cx + dir[0] * dist - dir[1] * lat;
           int z = cz + dir[1] * dist + dir[0] * lat;
-          int height = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+          int height = groundY(level, x, z) + 1;
           BlockPos ground = new BlockPos(x, height - 1, z);
           if (!level.getBlockState(ground).getFluidState().isEmpty()) {
             wet = true;
