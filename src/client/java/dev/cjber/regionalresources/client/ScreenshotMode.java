@@ -5,7 +5,6 @@ import dev.cjber.regionalresources.config.RegionalConfig;
 import dev.cjber.regionalresources.config.ResourceConfig;
 import dev.cjber.regionalresources.world.RegionMath;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -66,13 +65,13 @@ public final class ScreenshotMode {
 
   private static final List<Shot> SHOTS =
       List.of(
-          new Shot("iron-cluster", Kind.ORE, "iron", 6.5, 0.7, 0.0),
-          new Shot("iron-cluster-alt", Kind.ORE, "iron", 6.5, 0.7, 26.0),
+          new Shot("iron-cluster", Kind.ORE, "iron", 4.6, 0.8, 0.0),
+          new Shot("iron-cluster-alt", Kind.ORE, "iron", 4.6, 0.8, 28.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
           new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
 
-  private record LeadScene(BlockPos center, int stepX, int stepZ) {}
+  private record LeadScene(BlockPos center, int stepX, int stepZ, int faceDepth) {}
 
   private record LeadCluster(BlockPos center, int count, int gap, double score) {}
 
@@ -299,15 +298,17 @@ public final class ScreenshotMode {
         return false;
       }
       int[] view = chooseView(level, cluster.center());
-      carveLeadScene(level, cluster.center(), view[0], view[1], block, deepslateBlock);
-      leadScene = new LeadScene(cluster.center(), view[0], view[1]);
+      int faceDepth =
+          carveLeadScene(level, cluster.center(), view[0], view[1], block, deepslateBlock);
+      leadScene = new LeadScene(cluster.center(), view[0], view[1], faceDepth);
       RegionalResources.LOGGER.info(
-          "Lead scene at {} with {} nearby ores, surface gap {}, open side ({}, {})",
+          "Lead scene at {} with {} nearby ores, surface gap {}, open side ({}, {}), face depth {}",
           cluster.center(),
           cluster.count(),
           cluster.gap(),
           view[0],
-          view[1]);
+          view[1],
+          faceDepth);
     }
     LeadScene scene = leadScene;
     double radians = Math.toRadians(shot.angle);
@@ -316,11 +317,9 @@ public final class ScreenshotMode {
     double vx = scene.stepX() * cos - scene.stepZ() * sin;
     double vz = scene.stepX() * sin + scene.stepZ() * cos;
     Vec3 target = Vec3.atCenterOf(scene.center()).add(0.0, 0.3, 0.0);
+    double away = scene.faceDepth() + shot.distance;
     Vec3 eye =
-        new Vec3(
-            target.x + vx * shot.distance,
-            scene.center().getY() + shot.height,
-            target.z + vz * shot.distance);
+        new Vec3(target.x + vx * away, scene.center().getY() + shot.height, target.z + vz * away);
     runCommand(server, level, "time set " + (scene.stepX() > 0 ? 500 : 11500));
     runCommand(server, level, look(eye, target));
     RegionalResources.LOGGER.info("{} framed at {} from {}", shot.name, scene.center(), eye);
@@ -345,7 +344,7 @@ public final class ScreenshotMode {
       if (candidate != null && (best == null || candidate.score() > best.score())) {
         best = candidate;
       }
-      if (best != null && best.count() >= 14 && best.gap() >= 3 && best.gap() <= 5) {
+      if (best != null && best.count() >= 14 && best.gap() >= 5 && best.gap() <= 7) {
         break;
       }
     }
@@ -388,7 +387,7 @@ public final class ScreenshotMode {
       int surfaceY =
           level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()) - 1;
       int gap = surfaceY - pos.getY();
-      if (gap < 3 || gap > 10 || !dryGround(level, pos.getX(), surfaceY, pos.getZ())) {
+      if (gap < 4 || gap > 10 || !dryGround(level, pos.getX(), surfaceY, pos.getZ())) {
         continue;
       }
       int count = 0;
@@ -402,7 +401,7 @@ public final class ScreenshotMode {
       if (count < 8) {
         continue;
       }
-      double score = count * 4.0 - Math.abs(gap - 4) * 3.0;
+      double score = count * 4.0 - Math.abs(gap - 6) * 3.0;
       if (level
           .getBlockState(new BlockPos(pos.getX(), surfaceY, pos.getZ()))
           .is(Blocks.GRASS_BLOCK)) {
@@ -494,7 +493,7 @@ public final class ScreenshotMode {
    * through the deposit so the vein stands out from the rock face, with stone kept behind every
    * protruding ore block so nothing floats.
    */
-  private static void carveLeadScene(
+  private static int carveLeadScene(
       ServerLevel level, BlockPos center, int stepX, int stepZ, Block ore, Block deepslateOre) {
     int cx = center.getX();
     int cy = center.getY();
@@ -507,36 +506,22 @@ public final class ScreenshotMode {
     int ux = -stepZ;
     int uz = stepX;
     List<BlockPos> cluster = new ArrayList<>();
-    List<Integer> depths = new ArrayList<>();
+    Set<Long> clusterBlocks = new HashSet<>();
+    int faceDepth = Integer.MIN_VALUE;
     for (int dx = -4; dx <= 4; dx++) {
       for (int dz = -4; dz <= 4; dz++) {
         for (int dy = -4; dy <= 4; dy++) {
           BlockPos pos = new BlockPos(cx + dx, cy + dy, cz + dz);
           if (isOre(level, pos, ore, deepslateOre)) {
             cluster.add(pos);
-            depths.add(dx * stepX + dz * stepZ);
+            clusterBlocks.add(pos.asLong());
+            faceDepth = Math.max(faceDepth, dx * stepX + dz * stepZ);
           }
         }
       }
     }
-    if (depths.isEmpty()) {
-      return;
-    }
-    Collections.sort(depths);
-    int cut = depths.get(Math.max(0, (depths.size() - 1) / 2));
-    Set<Long> support = new HashSet<>();
-    for (BlockPos pos : cluster) {
-      int depth = (pos.getX() - cx) * stepX + (pos.getZ() - cz) * stepZ;
-      if (depth <= cut) {
-        continue;
-      }
-      int x = pos.getX() - stepX;
-      int z = pos.getZ() - stepZ;
-      while ((x - cx) * stepX + (z - cz) * stepZ > cut) {
-        support.add(BlockPos.asLong(x, pos.getY(), z));
-        x -= stepX;
-        z -= stepZ;
-      }
+    if (cluster.isEmpty()) {
+      return 0;
     }
     for (int x = cx - 16; x <= cx + 16; x++) {
       for (int z = cz - 16; z <= cz + 16; z++) {
@@ -544,11 +529,11 @@ public final class ScreenshotMode {
         int dz = z - cz;
         int depth = dx * stepX + dz * stepZ;
         int lateral = dx * ux + dz * uz;
-        if (depth < cut - 2 || depth > 13) {
+        if (depth < -4 || depth > 13) {
           continue;
         }
         int absLateral = Math.abs(lateral);
-        double width = 6.3 - Math.max(0, depth - 4) * 0.35 + 0.75 * jag(lateral, 17, depth);
+        double width = 6.8 - Math.max(0, depth - 4) * 0.35 + 0.75 * jag(lateral, 17, depth);
         boolean inside = absLateral <= width;
         boolean rim = !inside && absLateral <= width + 2.0;
         if (!inside && !rim) {
@@ -558,7 +543,7 @@ public final class ScreenshotMode {
             cy
                 - 3
                 - (int) Math.floor(Math.max(0, depth - 2) * 0.32)
-                + Math.max(0, absLateral - 4)
+                + Math.max(0, absLateral - 5)
                 + (jag(x, 31, z) > 0 ? 1 : 0);
         int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 3, cy + 18);
         for (int y = floorY + 1; y <= top; y++) {
@@ -567,28 +552,42 @@ public final class ScreenshotMode {
           if (state.isAir()) {
             continue;
           }
-          Block current = state.getBlock();
-          if (inside) {
-            if (current == ore || current == deepslateOre) {
-              continue;
-            }
-            int cutAt = cut + Math.max(0, jag(lateral, y, 91));
-            if (depth <= cutAt || support.contains(pos.asLong())) {
-              continue;
-            }
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-          } else {
+          if (!inside) {
             if (!state.is(BlockTags.LEAVES) && !state.is(BlockTags.LOGS)) {
               continue;
             }
-            if (depth <= cut + 1) {
+            if (depth <= 1) {
               continue;
             }
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            continue;
           }
+          int wallDepth = -1 + Math.max(0, jag(lateral, y, 73));
+          for (BlockPos piece : cluster) {
+            int dist =
+                Math.max(
+                    Math.max(Math.abs(piece.getX() - x), Math.abs(piece.getY() - y)),
+                    Math.abs(piece.getZ() - z));
+            if (dist <= 3) {
+              int pieceDepth = (piece.getX() - cx) * stepX + (piece.getZ() - cz) * stepZ;
+              wallDepth = Math.max(wallDepth, pieceDepth - dist);
+            }
+          }
+          if (clusterBlocks.contains(pos.asLong())) {
+            wallDepth = depth;
+          }
+          if (depth <= wallDepth) {
+            continue;
+          }
+          Block current = state.getBlock();
+          if (current == ore || current == deepslateOre) {
+            continue;
+          }
+          level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
         }
       }
     }
+    return faceDepth;
   }
 
   private static boolean isOre(ServerLevel level, BlockPos pos, Block ore, Block deepslateOre) {
