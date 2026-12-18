@@ -75,7 +75,7 @@ public final class ScreenshotMode {
 
   private record LeadScene(BlockPos center, int stepX, int stepZ, int faceDepth) {}
 
-  private record LeadCluster(BlockPos center, int count, int gap, double score) {}
+  private record LeadCluster(BlockPos center, int count, int gap, int drop, double score) {}
 
   private static boolean enabled;
   private static int state;
@@ -304,12 +304,13 @@ public final class ScreenshotMode {
           carveLeadScene(level, cluster.center(), view[0], view[1], block, deepslateBlock);
       leadScene = new LeadScene(cluster.center(), view[0], view[1], faceDepth);
       RegionalResources.LOGGER.info(
-          "Lead scene at {} with {} nearby ores, surface gap {}, open side ({}, {}), face depth {}",
+          "Lead scene at {} with {} nearby ores, surface gap {}, open side ({}, {}), drop {}, face depth {}",
           cluster.center(),
           cluster.count(),
           cluster.gap(),
           view[0],
           view[1],
+          cluster.drop(),
           faceDepth);
     }
     LeadScene scene = leadScene;
@@ -346,7 +347,11 @@ public final class ScreenshotMode {
       if (candidate != null && (best == null || candidate.score() > best.score())) {
         best = candidate;
       }
-      if (best != null && best.count() >= 14 && best.gap() >= 7 && best.gap() <= 9) {
+      if (best != null
+          && best.count() >= 14
+          && best.gap() >= 7
+          && best.gap() <= 9
+          && best.drop() >= 2) {
         break;
       }
     }
@@ -415,7 +420,15 @@ public final class ScreenshotMode {
       if (gap < 6 || gap > 14 || !dryGround(level, center.getX(), surfaceY, center.getZ())) {
         continue;
       }
-      double score = count * 4.0 - Math.abs(gap - 8) * 3.0;
+      int drop = 0;
+      int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+      for (int[] dir : dirs) {
+        int x = center.getX() + dir[0] * 6;
+        int z = center.getZ() + dir[1] * 6;
+        level.getChunk(x >> 4, z >> 4);
+        drop = Math.max(drop, surfaceY - groundY(level, x, z));
+      }
+      double score = count * 4.0 - Math.abs(gap - 8) * 3.0 + drop * 2.0;
       if (level
           .getBlockState(new BlockPos(center.getX(), surfaceY, center.getZ()))
           .is(Blocks.GRASS_BLOCK)) {
@@ -428,7 +441,7 @@ public final class ScreenshotMode {
         rejectedScore = score;
         continue;
       }
-      best = new LeadCluster(center, count, gap, score);
+      best = new LeadCluster(center, count, gap, drop, score);
     }
     return best;
   }
@@ -563,8 +576,8 @@ public final class ScreenshotMode {
         cluster.size(),
         rayDepth.size(),
         faceDepth);
-    for (int x = cx - 24; x <= cx + 24; x++) {
-      for (int z = cz - 24; z <= cz + 24; z++) {
+    for (int x = cx - 20; x <= cx + 20; x++) {
+      for (int z = cz - 20; z <= cz + 20; z++) {
         int dx = x - cx;
         int dz = z - cz;
         int depth = dx * stepX + dz * stepZ;
@@ -573,7 +586,7 @@ public final class ScreenshotMode {
           continue;
         }
         int absLateral = Math.abs(lateral);
-        double baseWidth = 12.0 - Math.max(0, depth - 4) * 0.5 + 0.75 * jag(lateral, 17, depth);
+        double baseWidth = 8.0 - Math.max(0, depth - 4) * 0.4 + 0.75 * jag(lateral, 17, depth);
         if (absLateral > baseWidth + 7.0) {
           continue;
         }
@@ -581,11 +594,11 @@ public final class ScreenshotMode {
             cy
                 - 3
                 - (int) Math.floor(Math.max(0, depth - 2) * 0.3)
-                + Math.max(0, absLateral - 8)
+                + Math.max(0, absLateral - 6)
                 + (jag(x, 31, z) > 0 ? 1 : 0);
         int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 3, cy + 18);
         for (int y = floorY + 1; y <= top; y++) {
-          double width = baseWidth + Math.max(0, y - (cy - 1)) * 0.8;
+          double width = baseWidth + Math.max(0, y - (cy - 1)) * 0.7;
           boolean inside = absLateral <= width;
           boolean rim = !inside && absLateral <= width + 2.0;
           if (!inside && !rim) {
