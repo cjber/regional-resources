@@ -17,6 +17,12 @@ public final class ResourceConfig {
   public List<String> replace = new ArrayList<>();
   public List<String> biomes = new ArrayList<>();
 
+  /**
+   * When true, an ore checks the biome list at the surface of each column. When false it checks the
+   * 3D biome at the ore block's own position.
+   */
+  public boolean surfaceBiome = true;
+
   public boolean isOre() {
     return "ore".equals(type);
   }

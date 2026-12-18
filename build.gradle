@@ -1,5 +1,5 @@
 plugins {
-	id 'fabric-loom' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 	id 'com.diffplug.spotless' version '8.12.0'
 }
 
@@ -27,15 +27,15 @@ fabricApi {
 		createSourceSet = true
 		modId = "regionalresources-gametest"
 		enableGameTests = true
+		enableClientGameTests = false
 		eula = true
 	}
 }
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 	testImplementation "org.junit.jupiter:junit-jupiter:6.1.3"
@@ -56,13 +56,14 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 25
+	// classfile: dependency jars (Gson) reference annotations not on the classpath; not our code.
 	it.options.compilerArgs += ['-Xlint:all,-classfile,-processing', '-Werror']
 }
 
 java {
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
 }
 
 jar {
@@ -79,4 +80,10 @@ spotless {
 		target 'src/*/java/**/*.java'
 		googleJavaFormat('2.0.0')
 	}
+}
+
+// Every game started from Gradle is silent, whatever environment Gradle itself has.
+tasks.withType(JavaExec).configureEach {
+	environment 'SDL_AUDIODRIVER', 'dummy'
+	environment 'ALSOFT_DRIVERS', 'null'
 }

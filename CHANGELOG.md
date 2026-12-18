@@ -4,6 +4,15 @@ All notable changes to this project are documented here, in [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- `resources[].surfaceBiome` (default `true`) checks an ore's biome filter at the top of each ore column, so a cave biome does not place an ore under another biome; set it to `false` to check the 3D biome at the ore block.
+
+### Changed
+
+- An ore with a biome filter checks it for each ore column rather than once at the chunk centre, so its veins stop at the biome border. `/regional_resources info` checks the same way where you stand.
+- The screenshot gallery leads with a wide view of a pumpkin region, followed by an iron ore cluster in a cliff face, the find command, a sweet berry patch and the info command.
+- Update to Minecraft 26.1.2 with Java 25 and Fabric API 0.155.5+26.1.2.
 ## [0.2.0] - 2026-12-17
 
 ### Added

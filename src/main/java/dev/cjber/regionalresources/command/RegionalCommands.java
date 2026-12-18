@@ -14,11 +14,8 @@ import java.util.List;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 public final class RegionalCommands {
   public static final int DEFAULT_FIND_RADIUS = 32;
@@ -31,7 +28,7 @@ public final class RegionalCommands {
         Commands.literal("regional_resources")
             .then(
                 Commands.literal("reload")
-                    .requires(source -> source.hasPermission(2))
+                    .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                     .executes(context -> reload(context)))
             .then(Commands.literal("info").executes(context -> info(context)))
             .then(
@@ -96,14 +93,13 @@ public final class RegionalCommands {
             region.z(),
             RegionalResources.weightedResources(config),
             config.emptyWeight);
+    ResourceConfig locked =
+        selected >= 0 && selected < config.resources.size() ? config.resources.get(selected) : null;
     Component resource =
-        selected >= 0 && selected < config.resources.size()
-            ? resourceLabel(config.resources.get(selected))
+        locked != null
+            ? resourceLabel(locked)
             : Component.translatableWithFallback("commands.regionalresources.none", "none");
-    boolean allowed =
-        selected < 0
-            || selected >= config.resources.size()
-            || biomeAllows(level, chunkX, chunkZ, config.resources.get(selected));
+    boolean allowed = locked == null || RegionalFeature.biomeAllowsAt(level, pos, locked);
     String key =
         allowed ? "commands.regionalresources.info" : "commands.regionalresources.info.restricted";
     String fallback =
@@ -188,18 +184,6 @@ public final class RegionalCommands {
                 distance),
         false);
     return 1;
-  }
-
-  private static boolean biomeAllows(
-      ServerLevel level, int chunkX, int chunkZ, ResourceConfig resource) {
-    if (resource.biomes == null || resource.biomes.isEmpty()) {
-      return true;
-    }
-    int sampleX = chunkX * 16 + 8;
-    int sampleZ = chunkZ * 16 + 8;
-    int sampleY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, sampleX, sampleZ);
-    Holder<Biome> biome = level.getBiome(new BlockPos(sampleX, sampleY, sampleZ));
-    return RegionalFeature.biomeAllowed(biome, resource.biomes);
   }
 
   private static Component resourceLabel(ResourceConfig resource) {

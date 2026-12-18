@@ -4,7 +4,7 @@ Regional Resources locks ores and wild crops to seeded chunks called regions. Ea
 
 Regions. Chunks are grouped into square regions of 8 by 8 chunks by default. A seeded weighted roll gives each region one resource or leaves it empty. The same world seed always gives the same map, so you can learn where resources are.
 
-Ores. Each ore spawns as veins only inside regions locked to it, with deepslate variants where it replaces deepslate. Defaults cover iron, copper, coal, gold, diamond, redstone, lapis and emerald. Vanilla ore features listed in the config are removed so they do not ignore the regions.
+Ores. Each ore spawns as veins only inside regions locked to it, with deepslate variants where it replaces deepslate. Defaults cover iron, copper, coal, gold, diamond, redstone, lapis and emerald. Vanilla ore features listed in the config are removed so they do not ignore the regions. An ore with a biome filter checks the biome at the surface of its column by default, so a cave biome under other land does not move it there; set `surfaceBiome` to `false` to check the biome at the ore block.
 
 Wild crops. Pumpkin, melon and sweet berry patches grow on grass or dirt only inside regions locked to them. The vanilla patches are removed.
 
@@ -28,15 +28,18 @@ The mod writes `config/regional-resources.json` on first start and works without
   - `clustersPerChunk`: veins or patches per chunk in a locked region.
   - `replace`: vanilla placed feature ids to remove from Overworld biomes, such as `minecraft:ore_iron_small`. Leave empty to keep vanilla generation for that block.
   - `biomes`: optional list of biome ids or `#tags`; empty means all Overworld biomes.
+  - `surfaceBiome`: for an ore with `biomes`, `true` (default) checks the biome at the top of the ore's column; `false` checks the 3D biome at the ore block.
 
-Requires Minecraft 1.21.1, Fabric Loader and Fabric API. Works in singleplayer and on servers; world generation and config run on the server. The mod adds no blocks or items, so removing it leaves existing worlds loadable.
+Requires Minecraft 26.1.2, Java 25, Fabric Loader and Fabric API. Works in singleplayer and on servers; world generation and config run on the server. The mod adds no blocks or items, so removing it leaves existing worlds loadable.
 
 ## Screenshots
 
-![An iron cluster exposed in a cut-away cavern, the deposit a region locks to one resource](screenshots/iron-cluster.png)
+![Pumpkin patches spread through a locked pumpkin region](screenshots/pumpkin-region.png)
+
+![An iron ore cluster exposed in a cliff face](screenshots/iron-cluster.png)
 
 ![The find command in chat naming the nearest pumpkin region, with the pumpkin patch in view](screenshots/find-pumpkin.png)
 
-![A wild sweet berry patch growing in its locked region in a taiga](screenshots/sweet-berry-patch.png)
+![A wild sweet berry patch growing in its locked region](screenshots/sweet-berry-patch.png)
 
 ![The info command in chat reporting a melon region, with the melon patch in view](screenshots/region-info.png)

@@ -2,16 +2,18 @@
 
 # Regional Resources
 
-A Fabric mod for Minecraft 1.21.1 that locks ores and wild crops to seeded regions of chunks. Each region is known for one resource, so finding the region you need is worth the trip.
+A Fabric mod for Minecraft 26.1.2 that locks ores and wild crops to seeded regions of chunks. Each region is known for one resource, so finding the region you need is worth the trip.
 
 [![CI](https://github.com/cjber/regional-resources/actions/workflows/ci.yml/badge.svg)](https://github.com/cjber/regional-resources/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/cjber/regional-resources)](https://github.com/cjber/regional-resources/releases)
 
-![An iron cluster exposed in a cut-away cavern, the deposit a region locks to one resource](docs/screenshots/iron-cluster.png)
+![Pumpkin patches spread through a locked pumpkin region](docs/screenshots/pumpkin-region.png)
+
+![An iron ore cluster exposed in a cliff face](docs/screenshots/iron-cluster.png)
 
 ![The find command in chat naming the nearest pumpkin region, with the pumpkin patch in view](docs/screenshots/find-pumpkin.png)
 
-![A wild sweet berry patch growing in its locked region in a taiga](docs/screenshots/sweet-berry-patch.png)
+![A wild sweet berry patch growing in its locked region](docs/screenshots/sweet-berry-patch.png)
 
 ![The info command in chat reporting a melon region, with the melon patch in view](docs/screenshots/region-info.png)
 
@@ -19,7 +21,7 @@ A Fabric mod for Minecraft 1.21.1 that locks ores and wild crops to seeded regio
 
 ## Install
 
-You need Minecraft 1.21.1 with [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api). Put the jar in your `mods` folder.
+You need Minecraft 26.1.2, Java 25, [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api). Put the jar in your `mods` folder.
 
 World generation, config and commands run on the server. In singleplayer the mod runs with the integrated server; on a server, only the server needs the mod. The mod adds no blocks or items, so removing it leaves existing worlds loadable.
 
@@ -33,6 +35,8 @@ Chunks are grouped into square regions (8 by 8 chunks by default). A seeded weig
 | **Wild crops** | One crop type per locked region as surface patches on grass, dirt or farmland. Defaults cover pumpkins, melons and sweet berries. |
 
 Vanilla placed features listed in a resource's `replace` list are removed from the Overworld so those ores and crops only spawn through their locked regions.
+
+When an ore has a biome filter, `resources[].surfaceBiome` (default `true`) checks the biome at the top of each ore column, so a cave biome under other land does not move an ore into it. Set it to `false` to check the 3D biome at the ore block itself.
 
 ## Commands
 
@@ -59,14 +63,15 @@ The mod writes `config/regional-resources.json` on first start and works without
 | `resources[].clustersPerChunk` | Veins or patches per chunk in a locked region. |
 | `resources[].replace` | Vanilla placed feature ids removed from Overworld biomes. |
 | `resources[].biomes` | Optional biome ids or `#tags`; empty means all Overworld biomes. |
+| `resources[].surfaceBiome` | For ores with a biome filter, `true` (default) checks the biome at the top of each ore column; `false` checks the 3D biome at the ore block. |
 
 ## Compatibility
 
-Minecraft 1.21.1, Fabric Loader and Fabric API. Multiplayer is supported with the config and commands on the server. Config changes affect new chunks only; existing chunks keep their generated resources.
+Minecraft 26.1.2, Java 25, Fabric Loader and Fabric API. Multiplayer is supported with the config and commands on the server. Config changes affect new chunks only; existing chunks keep their generated resources.
 
 ## Build from source
 
-Java 21 and the Gradle wrapper are required.
+Java 25 and the Gradle wrapper are required.
 
 ```sh
 ./gradlew spotlessCheck build runGameTest   # jar in build/libs, unit tests and game tests

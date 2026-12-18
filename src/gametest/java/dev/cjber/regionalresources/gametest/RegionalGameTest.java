@@ -10,26 +10,32 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
-import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
-public final class RegionalGameTest implements FabricGameTest {
-  @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, timeoutTicks = 600)
+public final class RegionalGameTest {
+  @GameTest(maxTicks = 600)
   public void regionalOreAndCropSpawning(GameTestHelper helper) {
     ServerLevel level = helper.getLevel();
     RegionalConfig previous = RegionalResources.config();
@@ -44,6 +50,7 @@ public final class RegionalGameTest implements FabricGameTest {
       checkBiomeFilter(level, base + 500);
       checkSweetBerryCrop(level, base + 600);
       checkMultipleClusters(level, base + 700);
+      checkSurfaceBiomeRule(level, base + 800);
       checkCommands(level);
       checkReload(level);
     } catch (AssertionError error) {
@@ -60,38 +67,41 @@ public final class RegionalGameTest implements FabricGameTest {
   }
 
   private static void checkWorldgenRegistered(ServerLevel level) {
-    var registry = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
-    PlacedFeature regionalOre = registry.get(RegionalResources.REGIONAL_ORE_KEY);
-    PlacedFeature regionalCrop = registry.get(RegionalResources.REGIONAL_CROP_KEY);
+    var registry = level.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE);
+    PlacedFeature regionalOre = registry.getValue(RegionalResources.REGIONAL_ORE_KEY);
+    PlacedFeature regionalCrop = registry.getValue(RegionalResources.REGIONAL_CROP_KEY);
     require(regionalOre != null, "regional ore placed feature is registered");
     require(regionalCrop != null, "regional crop placed feature is registered");
     var configured =
         level
             .registryAccess()
-            .registryOrThrow(Registries.CONFIGURED_FEATURE)
-            .get(
+            .lookupOrThrow(Registries.CONFIGURED_FEATURE)
+            .getValue(
                 ResourceKey.create(
                     Registries.CONFIGURED_FEATURE,
-                    ResourceLocation.fromNamespaceAndPath(
-                        RegionalResources.MOD_ID, "regional_ore")));
+                    Identifier.fromNamespaceAndPath(RegionalResources.MOD_ID, "regional_ore")));
     require(configured != null, "regional ore configured feature is registered");
     var biome = level.getBiome(new BlockPos(0, 64, 0));
     var settings = biome.value().getGenerationSettings();
     require(settings.hasFeature(regionalOre), "plains biome has the regional ore feature");
     require(settings.hasFeature(regionalCrop), "plains biome has the regional crop feature");
     PlacedFeature vanillaIron =
-        registry.get(
-            ResourceKey.create(
-                Registries.PLACED_FEATURE,
-                ResourceLocation.fromNamespaceAndPath("minecraft", "ore_iron_small")));
+        registry
+            .getOptional(
+                ResourceKey.create(
+                    Registries.PLACED_FEATURE,
+                    Identifier.fromNamespaceAndPath("minecraft", "ore_iron_small")))
+            .orElse(null);
     require(
         vanillaIron == null || !settings.hasFeature(vanillaIron),
         "default config removes vanilla ore_iron_small from plains");
     PlacedFeature vanillaPumpkin =
-        registry.get(
-            ResourceKey.create(
-                Registries.PLACED_FEATURE,
-                ResourceLocation.fromNamespaceAndPath("minecraft", "patch_pumpkin")));
+        registry
+            .getOptional(
+                ResourceKey.create(
+                    Registries.PLACED_FEATURE,
+                    Identifier.fromNamespaceAndPath("minecraft", "patch_pumpkin")))
+            .orElse(null);
     require(
         vanillaPumpkin == null || !settings.hasFeature(vanillaPumpkin),
         "default config removes vanilla patch_pumpkin from plains");
@@ -181,7 +191,8 @@ public final class RegionalGameTest implements FabricGameTest {
     config.normalize();
     RegionalResources.replaceConfig(config);
     ChunkPos chunk = new ChunkPos(base, base);
-    level.getChunk(chunk.x, chunk.z);
+    level.getChunk(chunk.x(), chunk.z());
+    flattenGrass(level, chunk, 60);
     placeFeature(level, RegionalResources.REGIONAL_CROP_KEY, chunk);
     int count = countInChunk(level, chunk, Blocks.PUMPKIN);
     require(count > 0 && count <= 8, "crop patch places between 1 and 8 pumpkins, found " + count);
@@ -189,7 +200,9 @@ public final class RegionalGameTest implements FabricGameTest {
     require(found != null, "pumpkin patch is present");
     BlockState ground = level.getBlockState(found.below());
     require(
-        ground.is(BlockTags.DIRT) || ground.is(Blocks.FARMLAND),
+        ground.is(BlockTags.DIRT)
+            || ground.is(BlockTags.GRASS_BLOCKS)
+            || ground.is(Blocks.FARMLAND),
         "pumpkins sit on dirt or farmland");
   }
 
@@ -204,7 +217,7 @@ public final class RegionalGameTest implements FabricGameTest {
     config.normalize();
     RegionalResources.replaceConfig(config);
     ChunkPos chunk = new ChunkPos(base, base);
-    level.getChunk(chunk.x, chunk.z);
+    level.getChunk(chunk.x(), chunk.z());
     fillChunk(level, chunk, Blocks.DEEPSLATE.defaultBlockState());
     placeFeature(level, RegionalResources.REGIONAL_ORE_KEY, chunk);
     int deepslatePlaced = countInChunk(level, chunk, Blocks.DIAMOND_BLOCK);
@@ -286,7 +299,8 @@ public final class RegionalGameTest implements FabricGameTest {
     config.normalize();
     RegionalResources.replaceConfig(config);
     ChunkPos chunk = new ChunkPos(base, base);
-    level.getChunk(chunk.x, chunk.z);
+    level.getChunk(chunk.x(), chunk.z());
+    flattenGrass(level, chunk, 60);
     placeFeature(level, RegionalResources.REGIONAL_CROP_KEY, chunk);
     int count = countInChunk(level, chunk, Blocks.SWEET_BERRY_BUSH);
     require(
@@ -298,8 +312,175 @@ public final class RegionalGameTest implements FabricGameTest {
         state.getValue(SweetBerryBushBlock.AGE) == 3, "sweet berry bushes are placed fully grown");
     BlockState ground = level.getBlockState(found.below());
     require(
-        ground.is(BlockTags.DIRT) || ground.is(Blocks.FARMLAND),
+        ground.is(BlockTags.DIRT)
+            || ground.is(BlockTags.GRASS_BLOCKS)
+            || ground.is(Blocks.FARMLAND),
         "sweet berry bushes sit on dirt or farmland");
+  }
+
+  private static void checkSurfaceBiomeRule(ServerLevel level, int base) {
+    RegionalConfig config = new RegionalConfig();
+    config.regionChunks = 1;
+    config.salt = 71L;
+    config.emptyWeight = 0.0;
+    ResourceConfig gold = ore("gold", "minecraft:gold_block", 4);
+    gold.biomes = List.of("minecraft:plains");
+    gold.surfaceBiome = true;
+    config.resources = List.of(gold);
+    config.normalize();
+    RegionalResources.replaceConfig(config);
+    ChunkPos chunk = new ChunkPos(base, base);
+    level.getChunk(chunk.x(), chunk.z());
+    flattenGrass(level, chunk, 60);
+    setColumnBiomes(level, chunk, Biomes.LUSH_CAVES, Biomes.PLAINS);
+    int centerX = chunk.getMinBlockX() + 8;
+    int centerZ = chunk.getMinBlockZ() + 8;
+    require(
+        level.getBiome(new BlockPos(centerX, 60, centerZ)).is(Biomes.PLAINS),
+        "test chunk surface biome is plains at "
+            + level.getBiome(new BlockPos(centerX, 60, centerZ)));
+    require(
+        level.getBiome(new BlockPos(centerX, -62, centerZ)).is(Biomes.LUSH_CAVES),
+        "test chunk ore-level biome is lush caves at "
+            + level.getBiome(new BlockPos(centerX, -62, centerZ)));
+    fillStone(level, chunk);
+    placeFeature(level, RegionalResources.REGIONAL_ORE_KEY, chunk);
+    require(
+        countInChunk(level, chunk, Blocks.GOLD_BLOCK) == 4,
+        "surface biome rule places the plains-only ore under plains even when the ore-level biome is lush caves");
+
+    fillStone(level, chunk);
+    ResourceConfig caveGold = ore("gold", "minecraft:gold_block", 4);
+    caveGold.biomes = List.of("minecraft:plains");
+    caveGold.surfaceBiome = false;
+    config.resources = List.of(caveGold);
+    config.normalize();
+    RegionalResources.replaceConfig(config);
+    boolean placed = tryPlaceFeature(level, RegionalResources.REGIONAL_ORE_KEY, chunk);
+    int caveGoldCount = countInChunk(level, chunk, Blocks.GOLD_BLOCK);
+    require(
+        !placed && caveGoldCount == 0,
+        "cave biome rule blocks the plains-only ore where the ore-level biome is lush caves (placed="
+            + placed
+            + ", blocks="
+            + caveGoldCount
+            + ")");
+
+    checkSplitSurfaceBiome(level, base + 850);
+  }
+
+  /** An ore with a surface biome filter places only in the columns whose surface biome matches. */
+  private static void checkSplitSurfaceBiome(ServerLevel level, int base) {
+    RegionalConfig config = new RegionalConfig();
+    config.regionChunks = 1;
+    config.salt = 73L;
+    config.emptyWeight = 0.0;
+    ResourceConfig gold = ore("gold", "minecraft:gold_block", 64);
+    gold.clustersPerChunk = 16;
+    gold.biomes = List.of("minecraft:plains");
+    config.resources = List.of(gold);
+    config.normalize();
+    RegionalResources.replaceConfig(config);
+    ChunkPos chunk = new ChunkPos(base, base);
+    level.getChunk(chunk.x(), chunk.z());
+    flattenGrass(level, chunk, 60);
+    setSplitBiomes(level, chunk, Biomes.PLAINS, Biomes.FOREST);
+    require(
+        level
+            .getBiome(new BlockPos(chunk.getMinBlockX() + 8, 60, chunk.getMinBlockZ() + 8))
+            .is(Biomes.FOREST),
+        "split chunk centre is forest, so a chunk-centre check would place nothing");
+    fillStone(level, chunk);
+    placeFeature(level, RegionalResources.REGIONAL_ORE_KEY, chunk);
+    for (int x = 0; x < 16; x++) {
+      for (int z = 0; z < 16; z++) {
+        int blockX = chunk.getMinBlockX() + x;
+        int blockZ = chunk.getMinBlockZ() + z;
+        for (int y = -63; y <= -61; y++) {
+          if (level.getBlockState(new BlockPos(blockX, y, blockZ)).is(Blocks.GOLD_BLOCK)) {
+            BlockPos surface = new BlockPos(blockX, 60, blockZ);
+            require(
+                level.getBiome(surface).is(Biomes.PLAINS),
+                "plains-only ore placed under " + level.getBiome(surface) + " at " + surface);
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Every height of the chunk and its neighbours: the west biome up to the chunk's first four block
+   * columns, the east biome beyond, so biome blending cannot carry the west biome to the centre.
+   */
+  private static void setSplitBiomes(
+      ServerLevel level, ChunkPos chunk, ResourceKey<Biome> westKey, ResourceKey<Biome> eastKey) {
+    var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+    Holder<Biome> west = biomes.getOrThrow(westKey);
+    Holder<Biome> east = biomes.getOrThrow(eastKey);
+    int split = chunk.x() * 4 + 1;
+    for (int dx = -1; dx <= 1; dx++) {
+      for (int dz = -1; dz <= 1; dz++) {
+        int chunkX = chunk.x() + dx;
+        int chunkZ = chunk.z() + dz;
+        LevelChunkSection[] sections = level.getChunk(chunkX, chunkZ).getSections();
+        for (int index = 0; index < sections.length; index++) {
+          int sectionY = level.getSectionYFromSectionIndex(index);
+          sections[index].fillBiomesFromNoise(
+              (qx, qy, qz, sampler) -> qx < split ? west : east,
+              null,
+              chunkX * 4,
+              sectionY * 4,
+              chunkZ * 4);
+        }
+      }
+    }
+  }
+
+  private static void setColumnBiomes(
+      ServerLevel level,
+      ChunkPos chunk,
+      net.minecraft.resources.ResourceKey<Biome> deepKey,
+      net.minecraft.resources.ResourceKey<Biome> upperKey) {
+    Holder<Biome> deep = level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(deepKey);
+    Holder<Biome> upper =
+        level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(upperKey);
+    for (int dx = -1; dx <= 1; dx++) {
+      for (int dz = -1; dz <= 1; dz++) {
+        int chunkX = chunk.x() + dx;
+        int chunkZ = chunk.z() + dz;
+        ChunkAccess access = level.getChunk(chunkX, chunkZ);
+        LevelChunkSection[] sections = access.getSections();
+        for (int index = 0; index < sections.length; index++) {
+          int sectionY = level.getSectionYFromSectionIndex(index);
+          Holder<Biome> holder = sectionY <= Math.floorDiv(-62, 16) ? deep : upper;
+          sections[index].fillBiomesFromNoise(
+              (qx, qy, qz, sampler) -> holder, null, chunkX * 4, sectionY * 4, chunkZ * 4);
+        }
+      }
+    }
+  }
+
+  private static void flattenGrass(ServerLevel level, ChunkPos chunk, int surfaceY) {
+    int minX = chunk.getMinBlockX();
+    int minZ = chunk.getMinBlockZ();
+    for (int x = 0; x < 16; x++) {
+      for (int z = 0; z < 16; z++) {
+        int blockX = minX + x;
+        int blockZ = minZ + z;
+        int current = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, blockX, blockZ);
+        int clearTo = Math.max(current + 2, surfaceY + 8);
+        for (int y = surfaceY; y <= clearTo; y++) {
+          BlockPos pos = new BlockPos(blockX, y, blockZ);
+          if (!level.getBlockState(pos).isAir()) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+          }
+        }
+        level.setBlock(
+            new BlockPos(blockX, surfaceY - 1, blockZ), Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+      }
+    }
+    Heightmap.primeHeightmaps(
+        level.getChunk(chunk.x(), chunk.z()), EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG));
   }
 
   private static void checkMultipleClusters(ServerLevel level, int base) {
@@ -404,30 +585,39 @@ public final class RegionalGameTest implements FabricGameTest {
     require(
         expectedBlocks == expectedCount,
         "chunk "
-            + chunk.x
+            + chunk.x()
             + ","
-            + chunk.z
+            + chunk.z()
             + " places "
             + expectedCount
             + " of expected block, found "
             + expectedBlocks);
     require(
         forbiddenBlocks == 0,
-        "chunk " + chunk.x + "," + chunk.z + " has no other resource, found " + forbiddenBlocks);
+        "chunk "
+            + chunk.x()
+            + ","
+            + chunk.z()
+            + " has no other resource, found "
+            + forbiddenBlocks);
   }
 
   private static void placeFeature(
       ServerLevel level, ResourceKey<PlacedFeature> key, ChunkPos chunk) {
     require(
         tryPlaceFeature(level, key, chunk),
-        "placed feature " + key.location() + " placed blocks in " + chunk);
+        "placed feature " + key.identifier() + " placed blocks in " + chunk);
   }
 
   private static boolean tryPlaceFeature(
       ServerLevel level, ResourceKey<PlacedFeature> key, ChunkPos chunk) {
     PlacedFeature feature =
-        level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE).get(key);
-    require(feature != null, "placed feature " + key.location() + " is registered");
+        level
+            .registryAccess()
+            .lookupOrThrow(Registries.PLACED_FEATURE)
+            .getOptional(key)
+            .orElse(null);
+    require(feature != null, "placed feature " + key.identifier() + " is registered");
     BlockPos origin = new BlockPos(chunk.getMinBlockX(), 0, chunk.getMinBlockZ());
     return feature.place(
         level, level.getChunkSource().getGenerator(), RandomSource.create(1L), origin);
@@ -452,7 +642,7 @@ public final class RegionalGameTest implements FabricGameTest {
   }
 
   private static void fillChunk(ServerLevel level, ChunkPos chunk, BlockState state) {
-    level.getChunk(chunk.x, chunk.z);
+    level.getChunk(chunk.x(), chunk.z());
     for (int x = 0; x < 16; x++) {
       for (int z = 0; z < 16; z++) {
         for (int y = -63; y <= -61; y++) {
@@ -468,7 +658,7 @@ public final class RegionalGameTest implements FabricGameTest {
     int count = 0;
     for (int x = 0; x < 16; x++) {
       for (int z = 0; z < 16; z++) {
-        for (int y = -64; y <= -50; y++) {
+        for (int y = -64; y <= 64; y++) {
           if (level
               .getBlockState(new BlockPos(chunk.getMinBlockX() + x, y, chunk.getMinBlockZ() + z))
               .is(block)) {
@@ -484,7 +674,7 @@ public final class RegionalGameTest implements FabricGameTest {
       ServerLevel level, ChunkPos chunk, net.minecraft.world.level.block.Block block) {
     for (int x = 0; x < 16; x++) {
       for (int z = 0; z < 16; z++) {
-        for (int y = -64; y <= -50; y++) {
+        for (int y = -64; y <= 64; y++) {
           BlockPos pos = new BlockPos(chunk.getMinBlockX() + x, y, chunk.getMinBlockZ() + z);
           if (level.getBlockState(pos).is(block)) {
             return pos;

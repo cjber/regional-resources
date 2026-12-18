@@ -35,6 +35,7 @@ class ConfigTest {
       assertEquals(expected.clustersPerChunk, actual.clustersPerChunk);
       assertEquals(expected.replace, actual.replace);
       assertEquals(expected.biomes, actual.biomes);
+      assertEquals(expected.surfaceBiome, actual.surfaceBiome);
     }
   }
 
@@ -105,6 +106,20 @@ class ConfigTest {
     config.normalize();
     assertEquals(1, config.resources.size());
     assertEquals(List.of(""), config.resources.get(0).biomes);
+  }
+
+  @Test
+  void surfaceBiomeDefaultsTrueAndParsesFalse() {
+    ResourceConfig defaults = RegionalConfig.defaults().resources.get(0);
+    assertTrue(defaults.surfaceBiome);
+    RegionalConfig config =
+        ConfigLoader.parse(
+            "{\"resources\": [{\"id\": \"gold\", \"type\": \"ore\", \"block\": \"minecraft:gold_ore\", \"biomes\": [\"minecraft:plains\"], \"surfaceBiome\": false}]}");
+    assertFalse(config.resources.get(0).surfaceBiome);
+    RegionalConfig omitted =
+        ConfigLoader.parse(
+            "{\"resources\": [{\"id\": \"gold\", \"type\": \"ore\", \"block\": \"minecraft:gold_ore\"}]}");
+    assertTrue(omitted.resources.get(0).surfaceBiome);
   }
 
   @Test
