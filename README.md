@@ -7,13 +7,13 @@ A Fabric mod for Minecraft 26.1.2 that locks ores and wild crops to seeded regio
 [![CI](https://github.com/cjber/regional-resources/actions/workflows/ci.yml/badge.svg)](https://github.com/cjber/regional-resources/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/cjber/regional-resources)](https://github.com/cjber/regional-resources/releases)
 
-![Pumpkins across a grassy hillside in a locked pumpkin region, with a river, trees and sky behind](docs/screenshots/pumpkin-region.png)
+![Pumpkin patches spread through a locked pumpkin region](docs/screenshots/pumpkin-region.png)
 
 ![An iron ore cluster exposed in a cliff face](docs/screenshots/iron-cluster.png)
 
 ![The find command in chat naming the nearest pumpkin region, with the pumpkin patch in view](docs/screenshots/find-pumpkin.png)
 
-![A wild sweet berry patch growing in its locked region in a taiga](docs/screenshots/sweet-berry-patch.png)
+![A wild sweet berry patch growing in its locked region](docs/screenshots/sweet-berry-patch.png)
 
 ![The info command in chat reporting a melon region, with the melon patch in view](docs/screenshots/region-info.png)
 

@@ -34,12 +34,12 @@ Requires Minecraft 26.1.2, Java 25, Fabric Loader and Fabric API. Works in singl
 
 ## Screenshots
 
-![Pumpkins across a grassy hillside in a locked pumpkin region, with a river, trees and sky behind](screenshots/pumpkin-region.png)
+![Pumpkin patches spread through a locked pumpkin region](screenshots/pumpkin-region.png)
 
 ![An iron ore cluster exposed in a cliff face](screenshots/iron-cluster.png)
 
 ![The find command in chat naming the nearest pumpkin region, with the pumpkin patch in view](screenshots/find-pumpkin.png)
 
-![A wild sweet berry patch growing in its locked region in a taiga](screenshots/sweet-berry-patch.png)
+![A wild sweet berry patch growing in its locked region](screenshots/sweet-berry-patch.png)
 
 ![The info command in chat reporting a melon region, with the melon patch in view](screenshots/region-info.png)
