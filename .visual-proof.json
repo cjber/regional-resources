@@ -1,0 +1,110 @@
+{
+  "schema": "mod-visual-proof/1",
+  "standard": "mod-look/1",
+  "input_digest": "35d8a44b813f8073d36cd1bb33716d927236f78f5a4f77c5288313d5e9d09ba9",
+  "source_commit": "91b1fb774cb420724ab86151800394e88464995d",
+  "capture": {
+    "script": "scripts/capture.sh",
+    "where": "https://github.com/cjber/regional-resources/actions/runs/50360755239",
+    "finished_at": "2026-12-18T18:31:07Z"
+  },
+  "review": {
+    "reviewer": "model:claude-opus-5-5",
+    "reviewed_at": "2026-12-18T18:32:52Z",
+    "coverage": {
+      "verdict": "pass",
+      "note": "The gallery shows each README feature: a locked ore region (iron cluster in a cliff cut), locked wild crop regions (pumpkins, sweet berries, melons), the find command naming the nearest pumpkin region, and the info command reporting a melon region. The reload command and config have no visual. No two shots repeat a scene."
+    }
+  },
+  "images": [
+    {
+      "path": "docs/screenshots/find-pumpkin.png",
+      "kind": "capture",
+      "sha256": "52c2dccb2893fd5c9abcf2f22bc670cb1d899de682343773b8187487fffc67c3",
+      "checks": {
+        "LOOK-1": "pass",
+        "LOOK-2": "pass",
+        "LOOK-3": "pass",
+        "LOOK-4": "pass",
+        "LOOK-5": "pass",
+        "LOOK-6": "pass",
+        "LOOK-7": "pass",
+        "LOOK-8": "pass"
+      },
+      "note": "Find command result in chat ('Nearest pumpkin (crop) is in region -2, -2 around block -192, -192 (181 blocks away).'), readable and clear of the pumpkin patch it names, which fills the centre under cherry trees. The hotbar and hand stay at the bottom edge. Caption true."
+    },
+    {
+      "path": "docs/screenshots/iron-cluster.png",
+      "kind": "capture",
+      "sha256": "e70f92c84c514b369ff4d31f9ce760f80f0fbd81ca9cb14350590e47b5f4c54e",
+      "checks": {
+        "LOOK-1": "pass",
+        "LOOK-2": "pass",
+        "LOOK-3": "pass",
+        "LOOK-4": "pass",
+        "LOOK-5": "pass",
+        "LOOK-6": "pass",
+        "LOOK-7": "pass",
+        "LOOK-8": "pass"
+      },
+      "note": "Iron ore blocks exposed in a stone cliff cut, filling the centre of the frame, with dirt and a spruce at the top left for context. No HUD. Caption true."
+    },
+    {
+      "path": "docs/screenshots/pumpkin-region.png",
+      "kind": "capture",
+      "sha256": "074ca098dd725dd6f72e54715bfa518f318a81dcd47a28248bf4e94bba5e9f73",
+      "checks": {
+        "LOOK-1": "pass",
+        "LOOK-2": "pass",
+        "LOOK-3": "pass",
+        "LOOK-4": "pass",
+        "LOOK-5": "pass",
+        "LOOK-6": "pass",
+        "LOOK-7": "pass",
+        "LOOK-8": "pass"
+      },
+      "note": "Lead, chosen over a higher 12 m/7 m framing of the same region: pumpkin patches spread through a cherry grove, a central cluster under a cherry tree as the focal point, cherry canopies framing the left and top, a terraced hillside behind and sky above. Caption true."
+    },
+    {
+      "path": "docs/screenshots/region-info.png",
+      "kind": "capture",
+      "sha256": "1dbca2345c0245fce66ebdb09769f453b28874465f01491d917384171ae35a54",
+      "checks": {
+        "LOOK-1": "pass",
+        "LOOK-2": "pass",
+        "LOOK-3": "pass",
+        "LOOK-4": "pass",
+        "LOOK-5": "pass",
+        "LOOK-6": "pass",
+        "LOOK-7": "pass",
+        "LOOK-8": "pass"
+      },
+      "note": "Info command result in chat ('Chunk 3, -14 is in region 0, -2 with resource: melon (crop).') beside the melon patch it reports, with oak and birch woods on the left and open grassland to the horizon. A distant tree and hill at the top right render without their base (filed as cjber/regional-resources#17); small and away from the subject. Caption true."
+    },
+    {
+      "path": "docs/screenshots/sweet-berry-patch.png",
+      "kind": "capture",
+      "sha256": "fa7be8fcf691141455add1bf56368605b515f476cf5a8d76d359834856c00cd5",
+      "checks": {
+        "LOOK-1": "pass",
+        "LOOK-2": "pass",
+        "LOOK-3": "pass",
+        "LOOK-4": "pass",
+        "LOOK-5": "pass",
+        "LOOK-6": "pass",
+        "LOOK-7": "pass",
+        "LOOK-8": "pass"
+      },
+      "note": "Wild sweet berry bushes across grassy terraces at the foot of a hill, the patch in the centre foreground. No HUD. Caption true."
+    },
+    {
+      "path": "media/icon-400.png",
+      "kind": "icon",
+      "sha256": "b002d5aeceff9ce641dcb8d09661c2448406dbb34048d59443d96e2f3329079e",
+      "checks": {
+        "LOOK-10": "pass"
+      },
+      "note": "Unchanged from main: square 400 px vanilla-style pixel motif."
+    }
+  ]
+}
