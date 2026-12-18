@@ -10,7 +10,7 @@ All notable changes to this project are documented here, in [Keep a Changelog](h
 
 ### Changed
 
-- The lead screenshot shows an iron ore cluster exposed in a sunlit cliff face above a grassy rock shelf.
+- The screenshot gallery leads with a pumpkin region vista on a hillside above a river, followed by an iron ore cluster in a cliff face, the find command, a sweet berry patch and the info command.
 - Update to Minecraft 26.1.2 with Java 25 and Fabric API 0.155.5+26.1.2. The 1.21.1 line stays on the `mc/1.21.1` branch.
 
 ## [0.2.0] - 2026-12-17

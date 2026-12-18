@@ -56,6 +56,8 @@ public final class ScreenshotMode {
     ORE,
     /** Look at a wild crop patch with the HUD hidden. */
     CROP,
+    /** Vista across a wild crop region in low warm light with the HUD hidden. */
+    LEAD,
     /** Run the find command from a neighbouring region with chat shown. */
     FIND,
     /** Run the info command inside the region with chat shown. */
@@ -69,6 +71,7 @@ public final class ScreenshotMode {
       List.of(
           new Shot("iron-cluster", Kind.ORE, "iron", 3.8, 1.1, 0.0),
           new Shot("find-pumpkin", Kind.FIND, "pumpkin", 12.0, 4.0, 0.0),
+          new Shot("pumpkin-region", Kind.LEAD, "pumpkin", 12.0, 7.0, 135.0),
           new Shot("sweet-berry-patch", Kind.CROP, "sweet_berry", 8.0, 3.0, 0.0),
           new Shot("region-info", Kind.INFO, "melon", 10.0, 4.0, 0.0));
 
@@ -83,6 +86,7 @@ public final class ScreenshotMode {
   private static int stage;
   private static volatile boolean setupDone;
   private static LeadScene leadScene;
+  private static BlockPos cropTarget;
 
   /** Command to run as the player at frame time so its output shows in chat; empty for none. */
   private static String chatCommand = "";
@@ -104,6 +108,7 @@ public final class ScreenshotMode {
     switch (state) {
       case 0 -> {
         leadScene = null;
+        cropTarget = null;
         if (ticks == 30) {
           client.getWindow().setWindowed(1920, 1080);
           client.options.tutorialStep = TutorialSteps.NONE;
@@ -163,7 +168,8 @@ public final class ScreenshotMode {
     Shot shot = SHOTS.get(shotIndex);
     client.player.getAbilities().flying = true;
     if (stage == 0 && ticks >= 20) {
-      client.options.hideGui = shot.kind == Kind.ORE || shot.kind == Kind.CROP;
+      client.options.hideGui =
+          shot.kind == Kind.ORE || shot.kind == Kind.CROP || shot.kind == Kind.LEAD;
       setupDone = false;
       runSetup(server, shot);
       stage = 1;
@@ -202,6 +208,9 @@ public final class ScreenshotMode {
             }) {
           runCommand(server, level, command);
         }
+        if (shot.kind == Kind.LEAD) {
+          runCommand(server, level, "time set 11700");
+        }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
           player.getAbilities().flying = true;
           player.onUpdateAbilities();
@@ -216,6 +225,10 @@ public final class ScreenshotMode {
         chatCommand = "";
         if (shot.kind == Kind.ORE) {
           if (frameLeadScene(server, level, config, resource, block, deepslateBlock, shot)) {
+            return;
+          }
+        } else if (shot.kind == Kind.LEAD) {
+          if (frameLeadShot(server, level, shot)) {
             return;
           }
         } else {
@@ -655,6 +668,43 @@ public final class ScreenshotMode {
         }
       }
     }
+    int lateralMin = -8;
+    int lateralMax = 8;
+    int yMin = cy - 4;
+    int yMax = cy + 4;
+    int[][] frontDepth = new int[lateralMax - lateralMin + 1][yMax - yMin + 1];
+    for (int lateral = lateralMin; lateral <= lateralMax; lateral++) {
+      for (int y = yMin; y <= yMax; y++) {
+        int front = Integer.MIN_VALUE;
+        int x = cx + lateral * ux;
+        int z = cz + lateral * uz;
+        for (int depth = 15; depth >= -12; depth--) {
+          if (!level.getBlockState(new BlockPos(x + depth * stepX, y, z + depth * stepZ)).isAir()) {
+            front = depth;
+            break;
+          }
+        }
+        frontDepth[lateral - lateralMin][y - yMin] = front;
+      }
+    }
+    for (int lateral = lateralMin + 1; lateral <= lateralMax - 1; lateral++) {
+      for (int y = yMin; y <= yMax; y++) {
+        int middle = frontDepth[lateral - lateralMin][y - yMin];
+        int left = frontDepth[lateral - 1 - lateralMin][y - yMin];
+        int right = frontDepth[lateral + 1 - lateralMin][y - yMin];
+        if (middle == Integer.MIN_VALUE || left <= middle || right <= middle) {
+          continue;
+        }
+        int fillDepth = Math.min(left, right);
+        for (int depth = middle + 1; depth <= fillDepth; depth++) {
+          BlockPos pos =
+              new BlockPos(cx + depth * stepX + lateral * ux, y, cz + depth * stepZ + lateral * uz);
+          if (level.getBlockState(pos).isAir()) {
+            level.setBlock(pos, Blocks.STONE.defaultBlockState(), 2);
+          }
+        }
+      }
+    }
     return faceDepth;
   }
 
@@ -727,6 +777,9 @@ public final class ScreenshotMode {
       return false;
     }
     Vec3 target = Vec3.atCenterOf(best);
+    if (shot.kind == Kind.FIND) {
+      cropTarget = best;
+    }
     if (shot.kind == Kind.INFO) {
       chatCommand = "regional_resources info";
       chatPosition = Vec3.atCenterOf(best);
@@ -763,6 +816,46 @@ public final class ScreenshotMode {
                 target.x + Math.cos(angle) * shot.distance * scale,
                 target.y + shot.height,
                 target.z + Math.sin(angle) * shot.distance * scale);
+        if (roomAround(level, eye) && canSeeArea(level, player, eye, target)) {
+          return eye;
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Camera on the slope at a chosen azimuth and height above the target, raised over local ground.
+   */
+  private static boolean frameLeadShot(MinecraftServer server, ServerLevel level, Shot shot) {
+    if (cropTarget == null) {
+      RegionalResources.LOGGER.error("No find-pumpkin scene for {}", shot.name);
+      return false;
+    }
+    Vec3 target = Vec3.atCenterOf(cropTarget);
+    Vec3 eye = chooseLeadEye(server, level, target, shot);
+    if (eye == null) {
+      RegionalResources.LOGGER.error("No clear camera for {} at {}", shot.name, cropTarget);
+      return false;
+    }
+    runCommand(server, level, look(eye, target));
+    RegionalResources.LOGGER.info("{} framed at {} from {}", shot.name, cropTarget, eye);
+    return true;
+  }
+
+  private static Vec3 chooseLeadEye(
+      MinecraftServer server, ServerLevel level, Vec3 target, Shot shot) {
+    ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+    double radians = Math.toRadians(shot.angle);
+    double cos = Math.cos(radians);
+    double sin = Math.sin(radians);
+    for (double scale : new double[] {1.0, 0.85, 1.15, 0.7, 1.3}) {
+      for (double lift : new double[] {0.0, 1.5, 3.0, 4.5, 6.0, 8.0, 10.0, 12.0}) {
+        double x = target.x + cos * shot.distance * scale;
+        double z = target.z + sin * shot.distance * scale;
+        int ground = groundY(level, (int) Math.floor(x), (int) Math.floor(z));
+        double y = Math.max(target.y + shot.height + lift, ground + 3.0);
+        Vec3 eye = new Vec3(x, y, z);
         if (roomAround(level, eye) && canSeeArea(level, player, eye, target)) {
           return eye;
         }
