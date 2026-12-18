@@ -563,8 +563,8 @@ public final class ScreenshotMode {
         cluster.size(),
         rayDepth.size(),
         faceDepth);
-    for (int x = cx - 20; x <= cx + 20; x++) {
-      for (int z = cz - 20; z <= cz + 20; z++) {
+    for (int x = cx - 24; x <= cx + 24; x++) {
+      for (int z = cz - 24; z <= cz + 24; z++) {
         int dx = x - cx;
         int dz = z - cz;
         int depth = dx * stepX + dz * stepZ;
@@ -573,19 +573,19 @@ public final class ScreenshotMode {
           continue;
         }
         int absLateral = Math.abs(lateral);
-        double baseWidth = 6.0 - Math.max(0, depth - 4) * 0.35 + 0.75 * jag(lateral, 17, depth);
-        if (absLateral > baseWidth + 6.0) {
+        double baseWidth = 12.0 - Math.max(0, depth - 4) * 0.5 + 0.75 * jag(lateral, 17, depth);
+        if (absLateral > baseWidth + 7.0) {
           continue;
         }
         int floorY =
             cy
                 - 3
                 - (int) Math.floor(Math.max(0, depth - 2) * 0.3)
-                + Math.max(0, absLateral - 5)
+                + Math.max(0, absLateral - 8)
                 + (jag(x, 31, z) > 0 ? 1 : 0);
         int top = Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 3, cy + 18);
         for (int y = floorY + 1; y <= top; y++) {
-          double width = baseWidth + Math.max(0, y - (cy - 1)) * 0.55;
+          double width = baseWidth + Math.max(0, y - (cy - 1)) * 0.8;
           boolean inside = absLateral <= width;
           boolean rim = !inside && absLateral <= width + 2.0;
           if (!inside && !rim) {
