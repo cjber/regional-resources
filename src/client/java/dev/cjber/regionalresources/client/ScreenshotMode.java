@@ -776,6 +776,9 @@ public final class ScreenshotMode {
     if (best == null || bestCount < needed) {
       return false;
     }
+    if (shot.kind == Kind.FIND && best.getY() < level.getSeaLevel() + 10) {
+      return false;
+    }
     Vec3 target = Vec3.atCenterOf(best);
     if (shot.kind == Kind.FIND) {
       cropTarget = best;
@@ -835,6 +838,9 @@ public final class ScreenshotMode {
     Vec3 target = Vec3.atCenterOf(cropTarget);
     Vec3 eye = chooseLeadEye(server, level, target, shot);
     if (eye == null) {
+      eye = chooseEye(server, level, target, shot);
+    }
+    if (eye == null) {
       RegionalResources.LOGGER.error("No clear camera for {} at {}", shot.name, cropTarget);
       return false;
     }
@@ -846,18 +852,23 @@ public final class ScreenshotMode {
   private static Vec3 chooseLeadEye(
       MinecraftServer server, ServerLevel level, Vec3 target, Shot shot) {
     ServerPlayer player = server.getPlayerList().getPlayers().get(0);
-    double radians = Math.toRadians(shot.angle);
-    double cos = Math.cos(radians);
-    double sin = Math.sin(radians);
-    for (double scale : new double[] {1.0, 0.85, 1.15, 0.7, 1.3}) {
-      for (double lift : new double[] {0.0, 1.5, 3.0, 4.5, 6.0, 8.0, 10.0, 12.0}) {
-        double x = target.x + cos * shot.distance * scale;
-        double z = target.z + sin * shot.distance * scale;
-        int ground = groundY(level, (int) Math.floor(x), (int) Math.floor(z));
-        double y = Math.max(target.y + shot.height + lift, ground + 3.0);
-        Vec3 eye = new Vec3(x, y, z);
-        if (roomAround(level, eye) && canSeeArea(level, player, eye, target)) {
-          return eye;
+    for (double angleOffset : new double[] {0.0, -10.0, 10.0, -20.0, 20.0}) {
+      double radians = Math.toRadians(shot.angle + angleOffset);
+      double cos = Math.cos(radians);
+      double sin = Math.sin(radians);
+      for (double lateral : new double[] {0.0, 2.0, -2.0, 4.0, -4.0}) {
+        for (double scale : new double[] {1.0, 0.85, 1.15, 0.7, 1.3}) {
+          for (double lift : new double[] {0.0, 1.5, 3.0, 4.5, 6.0, 9.0, 12.0, 15.0}) {
+            double radius = shot.distance * scale;
+            double x = target.x + cos * radius - sin * lateral;
+            double z = target.z + sin * radius + cos * lateral;
+            int ground = groundY(level, (int) Math.floor(x), (int) Math.floor(z));
+            double y = Math.max(target.y + shot.height + lift, ground + 3.0);
+            Vec3 eye = new Vec3(x, y, z);
+            if (roomAround(level, eye) && canSeeArea(level, player, eye, target)) {
+              return eye;
+            }
+          }
         }
       }
     }
