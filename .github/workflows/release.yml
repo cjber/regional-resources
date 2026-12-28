@@ -4,11 +4,6 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      rollback:
-        description: Skip the 2 h CurseForge release gap check, for a reported-regression fix
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -59,61 +54,53 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "minecraft=$minecraft" >> "$GITHUB_OUTPUT"
       - run: ./gradlew --no-daemon build runGameTest
-      - name: Check the CurseForge 2 h release gap
-        if: ${{ !inputs.rollback }}
+      - name: Refuse a version CurseForge already lists
         env:
           CURSEFORGE_CORE_API_KEY: ${{ secrets.CURSEFORGE_CORE_API_KEY }}
           PROJECT_ID: '1879337'
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           python3 - <<'PY'
           import json, os, sys, urllib.error, urllib.request
-          from datetime import datetime, timedelta, timezone
 
           def fail(message):
               print(f"::error::{message}")
               sys.exit(1)
 
-          key = os.environ.get("CURSEFORGE_CORE_API_KEY", "")
-          if not key:
-              fail("CURSEFORGE_CORE_API_KEY is not set, so the 2 h release gap cannot be checked. Add the repository secret, or run this workflow on the tag with rollback=true for a reported-regression fix.")
-          project = os.environ["PROJECT_ID"]
-          newest, index = None, 0
-          while True:
+          def get(path):
               request = urllib.request.Request(
-                  f"https://api.curseforge.com/v1/mods/{project}/files?index={index}&pageSize=50",
+                  f"https://api.curseforge.com/v1/{path}",
                   headers={"x-api-key": key, "Accept": "application/json"},
               )
               try:
                   with urllib.request.urlopen(request, timeout=30) as response:
-                      page = json.load(response)
+                      return json.load(response)
               except (urllib.error.URLError, ValueError) as error:
-                  fail(f"Could not read the files of CurseForge project {project} from the Core API: {error}")
+                  fail(f"Could not read {path} from the CurseForge Core API: {error}")
+
+          key = os.environ.get("CURSEFORGE_CORE_API_KEY", "")
+          if not key:
+              fail("CURSEFORGE_CORE_API_KEY is not set, so this run cannot tell whether CurseForge already lists this version. Add the repository secret.")
+          project = os.environ["PROJECT_ID"]
+          version = os.environ["VERSION"]
+          # CurseForge stores the "+" of an uploaded file name as "-".
+          uploads = {name.replace("+", "-") for name in [f"regional-resources-{version}.jar"]}
+          listed, index = [], 0
+          while True:
+              page = get(f"mods/{project}/files?index={index}&pageSize=50")
               files = page["data"]
-              for item in files:
-                  uploaded = datetime.fromisoformat(item["fileDate"].replace("Z", "+00:00"))
-                  newest = uploaded if newest is None else max(newest, uploaded)
+              listed += [item["fileName"] for item in files]
               index += len(files)
               if not files or index >= page["pagination"]["totalCount"]:
                   break
-          if newest is None:
-              request = urllib.request.Request(
-                  f"https://api.curseforge.com/v1/mods/{project}",
-                  headers={"x-api-key": key, "Accept": "application/json"},
-              )
-              try:
-                  with urllib.request.urlopen(request, timeout=30) as response:
-                      status = json.load(response)["data"]["status"]
-              except (urllib.error.URLError, ValueError, KeyError) as error:
-                  fail(f"Could not read CurseForge project {project} from the Core API: {error}")
+          if not listed:
+              status = get(f"mods/{project}").get("data", {}).get("status")
               if status not in (1, 4):
-                  fail(f"The Core API lists no files for CurseForge project {project}, but the project has status {status}, neither new (1) nor approved (4), and the API hides the files of an unapproved project. Once the last upload is known to be over 2 h old, run this workflow on the tag with rollback=true.")
-              print(f"CurseForge project {project} has no files yet.")
-              sys.exit(0)
-          age = datetime.now(timezone.utc) - newest
-          if age < timedelta(hours=2):
-              wait = timedelta(hours=2) - age
-              fail(f"CurseForge project {project} received a file at {newest:%Y-%m-%d %H:%M}Z, {age.total_seconds() / 3600:.1f} h ago. Releases of one project must be at least 2 h apart: re-run in {wait.total_seconds() / 3600:.1f} h, or run this workflow on the tag with rollback=true for a reported-regression fix.")
-          print(f"The newest CurseForge file of project {project} is {age.total_seconds() / 3600:.1f} h old.")
+                  fail(f"The Core API lists no files for CurseForge project {project}, but the project has status {status}, neither new (1) nor approved (4), and the API hides the files of an unapproved project.")
+          held = sorted({name for name in listed if name.replace("+", "-") in uploads})
+          if held:
+              fail(f"CurseForge project {project} already lists {', '.join(held)}, so version {version} is not uploaded again.")
+          print(f"CurseForge project {project} does not list version {version}.")
           PY
       - name: Publish GitHub release
         env:
