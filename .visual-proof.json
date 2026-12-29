@@ -1,7 +1,7 @@
 {
   "schema": "mod-visual-proof/1",
   "standard": "mod-look/1",
-  "input_digest": "35d8a44b813f8073d36cd1bb33716d927236f78f5a4f77c5288313d5e9d09ba9",
+  "input_digest": "d77472b49457b0d2a445bb0ce6db63c05ffee77ced8d2dfaf5e311d9016a1e8d",
   "source_commit": "91b1fb774cb420724ab86151800394e88464995d",
   "capture": {
     "script": "scripts/capture.sh",
@@ -106,5 +106,6 @@
       },
       "note": "Unchanged from main: square 400 px vanilla-style pixel motif."
     }
-  ]
+  ],
+  "digest_scheme": 4
 }
