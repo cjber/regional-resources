@@ -25,6 +25,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: cjber/forever-core/.github/actions/mod-visual-proof@c8814205f3234b416df05937c8ca78c87b75e9e4 # main
+      - uses: cjber/forever-core/.github/actions/mod-visual-proof@e73e1df8fe221920d96906e3a442262cb8dacb78 # main
         with:
           base: ${{ github.event.pull_request.base.sha || github.event.before }}
